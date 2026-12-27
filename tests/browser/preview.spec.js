@@ -114,7 +114,12 @@ test("account registration, onboarding, rejection, resubmission and approval", a
   await expect(page.getByLabel("Reason for rejection")).toHaveValue("");
   await page.getByRole("button", { name: "Approve verification" }).click();
   await persona.selectOption({ label: "badil" });
-  await expect(page.getByRole("link", { name: "Propose deal" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("article")
+      .filter({ hasText: "Clear PET flakes" })
+      .getByRole("link", { name: "Propose deal" }),
+  ).toBeVisible();
   await page.goto("/#/app/profile");
   await expect(page.getByText("Approved", { exact: true })).toBeVisible();
   await page.goto("/#/admin/inbox");
@@ -130,7 +135,11 @@ test("offline chat preserves draft and sends once after retry", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await page.getByLabel("Local preview").selectOption("buyer");
-  await page.getByRole("link", { name: "Listing chat" }).click();
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Clear PET flakes" })
+    .getByRole("link", { name: "Listing chat" })
+    .click();
   await page.getByLabel("Your message").fill("Is this material available?");
   await context.setOffline(true);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -178,7 +187,11 @@ test("proposal uses hash navigation and acceptance reserves once", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await page.getByLabel("Local preview").selectOption("buyer");
-  await page.getByRole("link", { name: "Propose deal" }).click();
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Clear PET flakes" })
+    .getByRole("link", { name: "Propose deal" })
+    .click();
   await page.getByLabel("Requested quantity").fill("300");
   await page.getByRole("button", { name: "Send proposal" }).click();
   await expect(page).toHaveURL(/#\/app\/deals$/);

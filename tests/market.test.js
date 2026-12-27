@@ -2,11 +2,56 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   guestOffers,
+  canManage,
+  filterOffers,
+  initialOffers,
+  isAvailable,
   sample,
   actions,
   transition,
   proposalValid,
 } from "../src/lib/market.js";
+
+test("listing ownership, moderation and active deals constrain changes", () => {
+  assert.equal(canManage(sample, "buyer"), false);
+  assert.equal(canManage(sample, "seller"), true);
+  assert.equal(canManage({ ...sample, status: "Reserved" }, "seller"), false);
+  assert.equal(canManage({ ...sample, status: "Paused" }, "seller"), true);
+  assert.equal(
+    canManage(sample, "seller", { offerId: "pet", state: "Proposed" }),
+    false,
+  );
+  assert.equal(
+    canManage(sample, "seller", { offerId: "pet", state: "Cancelled" }),
+    true,
+  );
+  assert.deepEqual(guestOffers([{ ...sample, locked: true }]), []);
+});
+
+test("market search combines compatible units, category and city and sorts without mutating stock", () => {
+  const rows = initialOffers.filter(isAvailable);
+  const filters = {
+    query: "",
+    min: "1",
+    max: "3",
+    unit: "Ton",
+    sort: "priceHigh",
+  };
+  assert.deepEqual(
+    filterOffers(rows, filters).map((o) => o.id),
+    ["steel", "pet"],
+  );
+  assert.deepEqual(
+    filterOffers(rows, {
+      ...filters,
+      city: sample.city,
+      category: sample.category,
+      query: "PET",
+    }),
+    [sample],
+  );
+  assert.equal(rows[0], sample);
+});
 import { internalRoute } from "../src/lib/platform/index.js";
 
 test("guest payload omits private fields and locked listings", () => {

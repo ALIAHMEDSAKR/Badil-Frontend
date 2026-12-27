@@ -1,22 +1,33 @@
 import { useFeed } from "../lib/useFeed";
 import React from "react";
 import { useTranslation } from "react-i18next";
+const emptyMessages = [];
 export default function Chat({
   online,
   offer,
-  messages,
-  draft,
-  setDraft,
-  send,
-  sendFailed,
+  messages = emptyMessages,
+  append,
   info,
 }) {
   const { t } = useTranslation();
+  const [draft, setDraft] = React.useState("");
+  const [sendFailed, setSendFailed] = React.useState(false);
+  function send(event) {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    if (!online) {
+      setSendFailed(true);
+      return;
+    }
+    append(draft.trim());
+    setSendFailed(false);
+    setDraft("");
+  }
   const feed = useFeed(offer.id, messages, online);
   return (
     <>
       <h1>{t("deals:listingChat")}</h1>
-      <p>{t(offer.title)}</p>
+      <p>{offer.title}</p>
       <section aria-live="polite">
         {feed.status === "loading" ? (
           info(t("common:loading"))

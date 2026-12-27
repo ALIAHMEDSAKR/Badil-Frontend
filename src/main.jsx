@@ -1,6 +1,10 @@
-import { useFeed } from "./lib/useFeed";
+import Marketplace, {
+  defaultFilters,
+  MyListings,
+  OfferDetails,
+} from "./pages/Marketplace";
+import ListingForm from "./pages/ListingForm";
 import VerificationReview from "./pages/VerificationReview";
-import { convertQuantity, units } from "./lib/market";
 import AdminInbox from "./pages/AdminInbox";
 import Requests from "./pages/Requests";
 import Profile from "./pages/Profile";
@@ -20,6 +24,7 @@ import { useTranslation } from "react-i18next";
 import React, {
   useEffect,
   useRef,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -32,9 +37,18 @@ import {
   Route,
   Routes,
   useLocation,
+  useMatch,
   useNavigate,
 } from "react-router-dom";
-import { actions, guestOffers, sample, transition } from "./lib/market";
+import {
+  actions,
+  canManage,
+  hasOpenDeal,
+  initialOffers,
+  isAvailable,
+  sample,
+  transition,
+} from "./lib/market";
 import { network, notify, subscribeNotices } from "./lib/platform";
 import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
 import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
@@ -86,16 +100,12 @@ function App() {
       currency: "EGP",
     }).format(n);
   const [actor, setActor] = useState("guest"),
-    [offer, setOffer] = useState(sample),
+    [listings, setListings] = useState(initialOffers),
     [deal, setDeal] = useState(null);
-  const [query, setQuery] = useState(""),
+  const [filters, setFilters] = useState(defaultFilters),
     [drawer, setDrawer] = useState(false),
     [notice, setNotice] = useState("");
-  const [proposedQty, setProposedQty] = useState("100"),
-    [proposedPrice, setProposedPrice] = useState("12");
-  const [draft, setDraft] = useState(""),
-    [messages, setMessages] = useState([]),
-    [sendFailed, setSendFailed] = useState(false);
+  const [threads, setThreads] = useState({});
   const [registration, setRegistration] = useState(null);
   const [workspaces, setWorkspaces] = useState({
     pending: { verification: "new" },
@@ -118,7 +128,7 @@ function App() {
     [saved, setSaved] = useState([]);
   const [moderated, setModerated] = useState(false),
     [suspended, setSuspended] = useState(false);
-  const locked = moderated || suspended;
+
   const [reason, setReason] = useState("");
   const online = useSyncExternalStore(network.subscribe, network.current);
   const nav = useNavigate(),
@@ -157,7 +167,7 @@ function App() {
       });
     }
     setActor(id);
-    setQuery("");
+    setFilters(defaultFilters);
   }
   function login(email, password) {
     const id = accountId(email);
@@ -195,7 +205,90 @@ function App() {
   function addNotice(message, route) {
     setInbox((list) => [...list, { message, route }]);
   }
-  const party = approved && actor !== "seller" ? "buyer" : actor;
+  const offers = useMemo(
+    () =>
+      listings.map((row) => {
+        const profile = workspaces[row.owner].profile;
+        return {
+          ...row,
+          categoryKey: row.category,
+          cityKey:
+            profile?.city ||
+            (row.owner === "seller" ? sample.city : "marketplace:cairo"),
+          category: t(row.category),
+          title: row.customTitle ? row.title : t(row.title),
+          seller:
+            profile?.name || (row.owner === "seller" ? sample.seller : "Nile"),
+          city:
+            profile?.city ||
+            t(row.owner === "seller" ? sample.city : "marketplace:cairo"),
+          locked:
+            (suspended && row.owner === "seller") ||
+            (moderated && row.id === sample.id),
+        };
+      }),
+    [listings, workspaces, t, moderated, suspended],
+  );
+  const offer = offers.find((row) => row.id === deal?.offerId);
+  const party =
+    actor === "admin"
+      ? "admin"
+      : actor === offer?.owner
+        ? "seller"
+        : actor === deal?.buyer
+          ? "buyer"
+          : null;
+  const actionRoute = useMatch("/app/:action/:id?");
+  const editRoute = useMatch("/app/listings/:id/edit");
+  const selectedId =
+    editRoute?.params.id ?? actionRoute?.params.id ?? sample.id;
+  const selected = offers.find((row) => row.id === selectedId);
+  const canTrade =
+    approved && isAvailable(selected) && selected.owner !== actor;
+  const threadId = JSON.stringify([selectedId, actor]);
+  const city =
+    workspace?.profile?.city ||
+    t(actor === "seller" ? sample.city : "marketplace:cairo");
+  function updateListing(id, changes) {
+    setListings((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, ...changes } : row)),
+    );
+  }
+  function changeListing(id, changes) {
+    const row = offers.find((item) => item.id === id);
+    if (!approved || !canManage(row, actor, deal)) return;
+    updateListing(id, changes);
+    if (changes.status === "Closed") go("/app/listings");
+  }
+  function saveListing(fields) {
+    if (!approved) return;
+    const data = { ...fields, customTitle: true };
+    if (editRoute && fields.title === selected.title) {
+      delete data.title;
+      delete data.customTitle;
+    }
+    if (editRoute) {
+      changeListing(selectedId, data);
+    } else {
+      const listing = {
+        ...data,
+        id: crypto.randomUUID(),
+        owner: actor,
+        status: "Available",
+      };
+      setListings((rows) => [listing, ...rows]);
+    }
+    go("/app/listings");
+  }
+  const listingProps = {
+    actor,
+    approved,
+    factory,
+    money,
+    fmt,
+    deal,
+    change: changeListing,
+  };
   const links =
     actor === "admin"
       ? [
@@ -222,6 +315,7 @@ function App() {
                 ["/app/profile", t("common:factoryProfile")],
                 ...(approved
                   ? [
+                      ["/app/listings", t("marketplace:myListings")],
                       ["/app/requests", t("common:materialRequests")],
                       ["/app/deals", t("common:deal")],
                     ]
@@ -241,9 +335,7 @@ function App() {
           <button
             onClick={() => {
               setActor("guest");
-              setQuery("");
-              setDraft("");
-              setSendFailed(false);
+              setFilters(defaultFilters);
               go("/login");
             }}
           >
@@ -255,13 +347,16 @@ function App() {
   }
   const gated = info(t("errors:thisActionRequiresAnActiveApprovedFactory"));
   function trade(action) {
-    if (action === "accept" && locked) {
+    if (action === "accept" && offer.locked) {
       notify("errors:availabilityChangedReviewRemainingStock");
       return;
     }
     try {
       const next = transition(offer, deal, party, action);
-      setOffer(next.offer);
+      updateListing(offer.id, {
+        remaining: next.offer.remaining,
+        status: next.offer.status,
+      });
       setDeal({
         ...next.deal,
         decisionNote: reason.trim() || deal.decisionNote,
@@ -274,7 +369,7 @@ function App() {
     }
   }
   function dealPanel() {
-    if (!deal) return info(t("common:noDealYet"));
+    if (!deal || !party) return info(t("common:noDealYet"));
     const choices = actions(deal, party),
       needsNotes = deal.state === "Disputed" || deal.review;
     return (
@@ -288,7 +383,7 @@ function App() {
           }).format(new Date(deal.created))}
         </p>
         <span className="chip">{t(labels[deal.state])}</span>
-        <h2>{t(offer.title)}</h2>
+        <h2>{offer.title}</h2>
         <p>
           {fmt(deal.qty)} {t("marketplace:" + offer.unit)} ·{" "}
           {money(deal.qty * deal.price)}
@@ -333,46 +428,6 @@ function App() {
       </article>
     );
   }
-  function send(e) {
-    e.preventDefault();
-    if (!draft.trim()) return;
-    if (!online) {
-      setSendFailed(true);
-      return;
-    }
-    setMessages((list) => [...list, draft.trim()]);
-    setSendFailed(false);
-    setDraft("");
-  }
-  const [minQty, setMinQty] = useState(""),
-    [maxQty, setMaxQty] = useState(""),
-    [filterUnit, setFilterUnit] = useState("Kg");
-  const feed = useFeed(actor, offer, online);
-  const guestLoading = actor === "guest" && feed.status !== "ready";
-  const catalogue = (
-    locked || guestLoading
-      ? []
-      : actor === "guest"
-        ? guestOffers([offer])
-        : offer.status === "Available"
-          ? [offer]
-          : []
-  )
-    .filter((o) => {
-      if (!factory || (!minQty && !maxQty)) return true;
-      const quantity = convertQuantity(o.remaining, o.unit, filterUnit);
-      return (
-        quantity !== null &&
-        (!minQty || quantity >= Number(minQty)) &&
-        (!maxQty || quantity <= Number(maxQty))
-      );
-    })
-    .filter((o) =>
-      [t(o.title), t(o.city), t(o.category)]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-    );
   return (
     <div
       onInvalidCapture={(e) => {
@@ -426,9 +481,7 @@ function App() {
             value={actor}
             onChange={(e) => {
               setActor(e.target.value);
-              setDraft("");
-              setSendFailed(false);
-              setQuery("");
+              setFilters(defaultFilters);
               go(e.target.value === "admin" ? "/admin/inbox" : "/");
             }}
           >
@@ -452,188 +505,56 @@ function App() {
           <Route
             path="/"
             element={
-              <>
-                <section className="hero">
-                  <h1>{t("marketplace:industrialMaterialsMarketplace")}</h1>
-                  <p>
-                    {t(
-                      "marketplace:findSurplusMaterialsFromEgyptianFactoriesAndSourceInputsForYourNextProductionRun",
-                    )}
-                  </p>
-                </section>
-                <label>
-                  {t("marketplace:searchByMaterialCategoryOrCity")}
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
-                {factory && (
-                  <details>
-                    <summary>{t("marketplace:quantityFilter")}</summary>
-                    <div className="filters">
-                      <label>
-                        {t("marketplace:minQty")}
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={minQty}
-                          onChange={(e) => setMinQty(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        {t("marketplace:maxQty")}
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={maxQty}
-                          onChange={(e) => setMaxQty(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        {t("marketplace:unit")}
-                        <select
-                          value={filterUnit}
-                          onChange={(e) => setFilterUnit(e.target.value)}
-                        >
-                          {units.map((u) => (
-                            <option value={u} key={u}>
-                              {t("marketplace:" + u)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                  </details>
-                )}
-                {approved && query.trim() && (
-                  <button
-                    onClick={() =>
-                      setSaved((v) => [
-                        ...v.filter(
-                          (x) => x.owner !== actor || x.q !== query.trim(),
-                        ),
-                        { owner: actor, q: query.trim() },
-                      ])
-                    }
-                  >
-                    {t("marketplace:saveSearch")}
-                  </button>
-                )}
-                {approved && saved.length > 0 && (
-                  <div className="buttons">
-                    {saved
-                      .filter((x) => x.owner === actor)
-                      .map(({ q }) => (
-                        <button key={q} onClick={() => setQuery(q)}>
-                          {q}
-                        </button>
-                      ))}
-                  </div>
-                )}
-                <h2>{t("marketplace:availableOffers")}</h2>
-                {catalogue.map((o) => (
-                  <article key={o.id}>
-                    {o.photoUrl && <img src={o.photoUrl} alt={t(o.title)} />}
-                    <span className="chip">{t(o.category)}</span>
-                    <h2>{t(o.title)}</h2>
-                    <p>
-                      {t(o.city)} · {fmt(o.remaining)}{" "}
-                      {t("marketplace:" + o.unit)}
-                    </p>
-                    {factory && (
-                      <p>
-                        {o.seller} · {money(o.price)} /{" "}
-                        {t("marketplace:" + o.unit)}
-                      </p>
-                    )}
-                    <div className="buttons">
-                      {party === "buyer" && (
-                        <Link className="cta" to="/app/propose">
-                          {t("marketplace:proposeDeal")}
-                        </Link>
-                      )}
-                      {approved && (
-                        <Link to="/app/chat">
-                          {t("marketplace:listingChat")}
-                        </Link>
-                      )}
-                      {actor === "seller" && (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const data = new FormData(e.currentTarget);
-                            setOffer({
-                              ...offer,
-                              min: Number(data.get("min")),
-                              price: Number(data.get("price")),
-                            });
-                          }}
-                        >
-                          <label>
-                            {t("marketplace:minimum")}
-                            <input
-                              required
-                              name="min"
-                              type="number"
-                              min="0"
-                              max={offer.total}
-                              step=".01"
-                              defaultValue={offer.min}
-                            />
-                          </label>
-                          <label>
-                            {t("deals:unitPriceInEgp")}
-                            <input
-                              required
-                              name="price"
-                              type="number"
-                              min="0"
-                              step=".01"
-                              defaultValue={offer.price}
-                            />
-                          </label>
-                          <button>{t("marketplace:edit")}</button>
-                        </form>
-                      )}
-                      {actor === "seller" && (
-                        <button
-                          disabled={
-                            deal &&
-                            !["Cancelled", "Refunded", "Completed"].includes(
-                              deal.state,
-                            )
-                          }
-                          onClick={() =>
-                            setOffer({ ...offer, status: "Closed" })
-                          }
-                        >
-                          {t("marketplace:closeOffer")}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
-                {guestLoading ? (
-                  feed.status === "loading" ? (
-                    info(t("common:loading"))
-                  ) : (
-                    <button onClick={feed.retry}>{t("deals:retry")}</button>
-                  )
-                ) : (
-                  !catalogue.length &&
-                  info(
-                    t(
-                      query.trim() || (factory && (minQty || maxQty))
-                        ? "marketplace:noMatchingOffersTryAnotherSearch"
-                        : "marketplace:noAvailableOffers",
-                    ),
-                  )
-                )}
-              </>
+              <Marketplace
+                {...listingProps}
+                offers={offers}
+                filters={filters}
+                setFilters={setFilters}
+                saved={saved}
+                setSaved={setSaved}
+                online={online}
+              />
+            }
+          />
+          <Route
+            path="/app/offers/:id"
+            element={
+              factory ? (
+                <OfferDetails {...listingProps} offer={selected} />
+              ) : (
+                gated
+              )
+            }
+          />
+          <Route
+            path="/app/listings"
+            element={
+              approved ? (
+                <MyListings {...listingProps} offers={offers} />
+              ) : (
+                gated
+              )
+            }
+          />
+          <Route
+            path="/app/listings/new"
+            element={
+              approved ? <ListingForm city={city} save={saveListing} /> : gated
+            }
+          />
+          <Route
+            path="/app/listings/:id/edit"
+            element={
+              approved && canManage(selected, actor, deal) ? (
+                <ListingForm
+                  key={selectedId}
+                  offer={selected}
+                  city={city}
+                  save={saveListing}
+                />
+              ) : (
+                info(t("errors:pageUnavailable"))
+              )
             }
           />
           <Route
@@ -726,7 +647,7 @@ function App() {
                 gated
               ) : (
                 <Requests
-                  party={party}
+                  party={actor}
                   requests={requests}
                   setRequests={setRequests}
                   suspended={suspended}
@@ -736,25 +657,23 @@ function App() {
             }
           />
           <Route
-            path="/app/propose"
+            path="/app/propose/:id?"
             element={
-              party !== "buyer" ? (
-                gated
-              ) : (
+              canTrade ? (
                 <Proposal
-                  locked={locked}
-                  offer={offer}
-                  proposedQty={proposedQty}
-                  setProposedQty={setProposedQty}
-                  proposedPrice={proposedPrice}
-                  setProposedPrice={setProposedPrice}
+                  key={selectedId}
+                  offer={selected}
                   deal={deal}
                   online={online}
-                  setDeal={setDeal}
+                  setDeal={(proposal) =>
+                    setDeal({ ...proposal, offerId: selectedId, buyer: actor })
+                  }
                   go={go}
                   fmt={fmt}
                   money={money}
                 />
+              ) : (
+                gated
               )
             }
           />
@@ -772,21 +691,24 @@ function App() {
             }
           />
           <Route
-            path="/app/chat"
+            path="/app/chat/:id?"
             element={
-              !approved ? (
-                gated
-              ) : (
+              canTrade ? (
                 <Chat
+                  key={threadId}
                   online={online}
-                  offer={offer}
-                  messages={messages}
-                  draft={draft}
-                  setDraft={setDraft}
-                  send={send}
-                  sendFailed={sendFailed}
+                  offer={selected}
+                  messages={threads[threadId]}
                   info={info}
+                  append={(message) =>
+                    setThreads((current) => ({
+                      ...current,
+                      [threadId]: [...(current[threadId] || []), message],
+                    }))
+                  }
                 />
+              ) : (
+                gated
               )
             }
           />
@@ -799,7 +721,7 @@ function App() {
                 <>
                   <h1>{t("admin:moderation")}</h1>
                   <article>
-                    <h2>{t(offer.title)}</h2>
+                    <h2>{offers.find((row) => row.id === sample.id).title}</h2>
                     <div className="buttons">
                       <button onClick={() => setModerated((v) => !v)}>
                         {t(moderated ? "admin:unlock" : "admin:lock")}
@@ -808,10 +730,9 @@ function App() {
                         onClick={() => {
                           if (
                             !suspended &&
-                            deal &&
-                            !["Completed", "Refunded", "Cancelled"].includes(
-                              deal.state,
-                            )
+                            hasOpenDeal(deal) &&
+                            (offer.owner === "seller" ||
+                              deal.buyer === "seller")
                           )
                             setDeal({ ...deal, review: true });
                           setSuspended((v) => !v);

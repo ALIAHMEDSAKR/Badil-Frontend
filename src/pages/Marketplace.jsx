@@ -1,0 +1,360 @@
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import {
+  canManage,
+  filterOffers,
+  guestOffers,
+  isAvailable,
+  units,
+} from "../lib/market";
+import { useFeed } from "../lib/useFeed";
+
+export const defaultFilters = {
+  query: "",
+  category: "",
+  city: "",
+  min: "",
+  max: "",
+  unit: "Kg",
+  sort: "recent",
+};
+
+function ListingCard({
+  offer,
+  actor,
+  approved,
+  factory,
+  money,
+  fmt,
+  detail,
+  manage,
+  deal,
+  change,
+}) {
+  const { t } = useTranslation("marketplace");
+  const [confirming, setConfirming] = useState(false);
+  const owned = offer.owner === actor;
+  const unit = t(offer.unit);
+  const Heading = detail ? "h1" : "h2";
+  const mutable = approved && canManage(offer, actor, deal);
+  return (
+    <article className="listing">
+      {offer.photoUrl && <img src={offer.photoUrl} alt={offer.title} />}
+      <div className="listing-meta">
+        <span className="chip">{offer.category}</span>
+        {(manage || detail) && (
+          <strong>{t(offer.locked ? "admin:locked" : offer.status)}</strong>
+        )}
+      </div>
+      <Heading>
+        <bdi>{offer.title}</bdi>
+      </Heading>
+      <p>
+        <bdi>{offer.city}</bdi> · {fmt(offer.remaining)} {unit}
+      </p>
+      {factory && (
+        <>
+          <p>
+            <bdi>{offer.seller}</bdi>
+          </p>
+          <strong className="listing-price">
+            {money(offer.price)} / {unit}
+          </strong>
+        </>
+      )}
+      {detail && (
+        <>
+          {offer.description && <p dir="auto">{offer.description}</p>}
+          <dl>
+            <dt>{t("total")}</dt>
+            <dd>
+              {fmt(offer.total)} {unit}
+            </dd>
+            <dt>{t("remaining")}</dt>
+            <dd>
+              {fmt(offer.remaining)} {unit}
+            </dd>
+            <dt>{t("minimum")}</dt>
+            <dd>
+              {fmt(offer.min)} {unit}
+            </dd>
+          </dl>
+        </>
+      )}
+      {factory && (
+        <div className="buttons">
+          {!detail && (
+            <Link className="cta" to={"/app/offers/" + offer.id}>
+              {t("details")}
+            </Link>
+          )}
+          {approved && !owned && isAvailable(offer) && (
+            <>
+              <Link to={"/app/propose/" + offer.id}>{t("proposeDeal")}</Link>
+              <Link to={"/app/chat/" + offer.id}>{t("listingChat")}</Link>
+            </>
+          )}
+          {mutable && (
+            <Link to={"/app/listings/" + offer.id + "/edit"}>
+              {t("editListing")}
+            </Link>
+          )}
+        </div>
+      )}
+      {owned && (manage || detail) && (
+        <>
+          {mutable ? (
+            <div className="buttons">
+              <button
+                onClick={() =>
+                  change(offer.id, {
+                    status: offer.status === "Paused" ? "Available" : "Paused",
+                  })
+                }
+              >
+                {t(offer.status === "Paused" ? "resume" : "pause")}
+              </button>
+              <button
+                className="outline-action"
+                onClick={() => setConfirming(true)}
+              >
+                {t("deleteListing")}
+              </button>
+            </div>
+          ) : (
+            isAvailable(offer) && <p role="status">{t("openDeal")}</p>
+          )}
+          {confirming && mutable && (
+            <div className="info" role="group" aria-label={t("deleteListing")}>
+              <p>{t("deletePrompt")}</p>
+              <div className="buttons">
+                <button onClick={() => change(offer.id, { status: "Closed" })}>
+                  {t("confirmDelete")}
+                </button>
+                <button
+                  className="outline-action"
+                  onClick={() => setConfirming(false)}
+                >
+                  {t("auth:cancel")}
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+export function OfferDetails({ offer, ...props }) {
+  const { t } = useTranslation("marketplace");
+  const owned = offer?.owner === props.actor;
+  return (
+    <>
+      <Link to={owned ? "/app/listings" : "/"}>
+        {t(owned ? "myListings" : "common:marketplace")}
+      </Link>
+      {offer && offer.status !== "Closed" && (owned || isAvailable(offer)) ? (
+        <ListingCard key={offer.id} {...props} offer={offer} detail />
+      ) : (
+        <p role="status">{t("errors:pageUnavailable")}</p>
+      )}
+    </>
+  );
+}
+
+export function MyListings({ offers, ...props }) {
+  const { t } = useTranslation("marketplace");
+  const [status, setStatus] = useState("");
+  const mine = offers.filter(
+    (o) => o.owner === props.actor && o.status !== "Closed",
+  );
+  const rows = mine.filter((o) => !status || o.status === status);
+  return (
+    <>
+      <div className="listing-meta">
+        <h1>{t("myListings")}</h1>
+        <Link className="cta" to="/app/listings/new">
+          {t("create")}
+        </Link>
+      </div>
+      <label>
+        {t("status")}
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">{t("all")}</option>
+          {["Available", "Paused", "Reserved", "Sold"].map((key) => (
+            <option key={key} value={key}>
+              {t(key)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="listing-grid">
+        {rows.map((offer) => (
+          <ListingCard key={offer.id} {...props} offer={offer} manage />
+        ))}
+      </div>
+      {!rows.length && (
+        <p className="info" role="status">
+          {t(mine.length ? "emptyStatus" : "emptyMine")}
+        </p>
+      )}
+    </>
+  );
+}
+
+export default function Marketplace({
+  offers,
+  filters,
+  setFilters,
+  saved,
+  setSaved,
+  online,
+  ...props
+}) {
+  const { t } = useTranslation("marketplace");
+  const { factory, approved, actor } = props;
+  const feed = useFeed(actor, offers, online);
+  const available = factory ? offers.filter(isAvailable) : guestOffers(offers);
+  const invalid =
+    filters.min < 0 ||
+    filters.max < 0 ||
+    (filters.min && filters.max && Number(filters.min) > Number(filters.max));
+  const rows = filterOffers(available, filters);
+  const query = filters.query.trim();
+  const field = (key) => ({
+    value: filters[key],
+    onChange: (e) => setFilters({ ...filters, [key]: e.target.value }),
+  });
+  const filtered = Object.keys(defaultFilters).some(
+    (k) => filters[k] !== defaultFilters[k],
+  );
+  return (
+    <>
+      <section className="hero">
+        <h1>{t("industrialMaterialsMarketplace")}</h1>
+        <p>
+          {t(
+            "findSurplusMaterialsFromEgyptianFactoriesAndSourceInputsForYourNextProductionRun",
+          )}
+        </p>
+      </section>
+      <section className="market-search">
+        <label>
+          {t("searchByMaterialCategoryOrCity")}
+          <input type="search" {...field("query")} />
+        </label>
+        {factory && (
+          <>
+            <div className="filters">
+              {["category", "city"].map((k) => (
+                <label key={k}>
+                  {t(k)}
+                  <select {...field(k)}>
+                    <option value="">{t("all")}</option>
+                    {[
+                      ...new Map(
+                        available.map((offer) => [offer[k + "Key"], offer[k]]),
+                      ),
+                    ].map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <label>
+                {t("sort")}
+                <select {...field("sort")}>
+                  {["recent", "priceLow", "priceHigh", "alphabetical"].map(
+                    (k) => (
+                      <option key={k} value={k}>
+                        {t(k)}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+            </div>
+            <details>
+              <summary>{t("quantityFilter")}</summary>
+              <div className="filters">
+                {["min", "max"].map((k) => (
+                  <label key={k}>
+                    {t(k + "Qty")}
+                    <input type="number" min="0" step="any" {...field(k)} />
+                  </label>
+                ))}
+                <label>
+                  {t("unit")}
+                  <select {...field("unit")}>
+                    {units.map((u) => (
+                      <option key={u} value={u}>
+                        {t(u)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </details>
+          </>
+        )}
+        <div className="buttons">
+          {filtered && (
+            <button
+              className="outline-action"
+              onClick={() => setFilters(defaultFilters)}
+            >
+              {t("clearFilters")}
+            </button>
+          )}
+          {approved && query && (
+            <button
+              onClick={() =>
+                setSaved([
+                  ...saved.filter((x) => x.owner !== actor || x.q !== query),
+                  { owner: actor, q: query },
+                ])
+              }
+            >
+              {t("saveSearch")}
+            </button>
+          )}
+          {approved &&
+            saved
+              .filter((x) => x.owner === actor)
+              .map(({ q }) => (
+                <button
+                  key={q}
+                  onClick={() => setFilters({ ...defaultFilters, query: q })}
+                >
+                  {q}
+                </button>
+              ))}
+        </div>
+      </section>
+      <h2>{t("availableOffers")}</h2>
+      {feed.status === "loading" ? (
+        <p role="status">{t("common:loading")}</p>
+      ) : feed.status === "error" ? (
+        <button onClick={feed.retry}>{t("deals:retry")}</button>
+      ) : invalid ? (
+        <p role="alert">{t("invalidRange")}</p>
+      ) : rows.length ? (
+        <section className="listing-grid">
+          {rows.map((offer) => (
+            <ListingCard {...props} key={offer.id} offer={offer} />
+          ))}
+        </section>
+      ) : (
+        <p role="status" className="info">
+          {t(
+            filtered ? "noMatchingOffersTryAnotherSearch" : "noAvailableOffers",
+          )}
+        </p>
+      )}
+    </>
+  );
+}

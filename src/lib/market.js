@@ -1,6 +1,16 @@
 export const units = ["Kg", "Ton", "Liter", "CubicMeter", "Piece"];
+export const categories = [
+  "plastics",
+  "metals",
+  "paper",
+  "wood",
+  "oils",
+  "textiles",
+  "other",
+];
 export const sample = {
   id: "pet",
+  owner: "seller",
   title: "marketplace:clearPetFlakes",
   city: "marketplace:alexandria",
   category: "marketplace:plastics",
@@ -13,9 +23,138 @@ export const sample = {
   status: "Available",
 };
 
+export const initialOffers = [
+  sample,
+  {
+    id: "steel",
+    owner: "buyer",
+    title: "marketplace:steel",
+    category: "marketplace:metals",
+    total: 2.5,
+    remaining: 2.5,
+    min: 0.5,
+    unit: "Ton",
+    price: 18500,
+    status: "Available",
+  },
+  {
+    id: "cartons",
+    owner: "seller",
+    title: "marketplace:cartons",
+    category: "marketplace:paper",
+    total: 450,
+    remaining: 450,
+    min: 25,
+    unit: "Piece",
+    price: 4,
+    status: "Available",
+  },
+  {
+    id: "oil",
+    owner: "buyer",
+    title: "marketplace:oil",
+    category: "marketplace:oils",
+    total: 800,
+    remaining: 800,
+    min: 50,
+    unit: "Liter",
+    price: 16,
+    status: "Available",
+  },
+  {
+    id: "pallets",
+    owner: "seller",
+    title: "marketplace:pallets",
+    category: "marketplace:wood",
+    total: 80,
+    remaining: 80,
+    min: 10,
+    unit: "Piece",
+    price: 60,
+    status: "Paused",
+  },
+  {
+    id: "copper",
+    owner: "seller",
+    title: "marketplace:copper",
+    category: "marketplace:metals",
+    total: 500,
+    remaining: 0,
+    min: 50,
+    unit: "Kg",
+    price: 220,
+    status: "Reserved",
+  },
+  {
+    id: "cotton",
+    owner: "seller",
+    title: "marketplace:cotton",
+    category: "marketplace:textiles",
+    total: 120,
+    remaining: 0,
+    min: 20,
+    unit: "Kg",
+    price: 25,
+    status: "Sold",
+  },
+];
+
+export function isAvailable(offer) {
+  return offer?.status === "Available" && offer.remaining > 0 && !offer.locked;
+}
+
+export function hasOpenDeal(deal) {
+  return Boolean(
+    deal && !["Cancelled", "Refunded", "Completed"].includes(deal.state),
+  );
+}
+
+export function canManage(offer, actor, deal) {
+  return (
+    offer?.owner === actor &&
+    !offer.locked &&
+    (isAvailable(offer) || offer.status === "Paused") &&
+    !(deal?.offerId === offer.id && hasOpenDeal(deal))
+  );
+}
+
+export function filterOffers(offers, filters) {
+  const { query, category, city, min, max, unit, sort } = filters;
+  const needle = query.trim().toLowerCase();
+  const rows = offers.filter((offer) => {
+    if (category && (offer.categoryKey ?? offer.category) !== category)
+      return false;
+    if (city && (offer.cityKey ?? offer.city) !== city) return false;
+    if (min || max) {
+      const quantity = convertQuantity(offer.remaining, offer.unit, unit);
+      if (
+        quantity === null ||
+        (min && quantity < Number(min)) ||
+        (max && quantity > Number(max))
+      )
+        return false;
+    }
+    return [
+      offer.title,
+      offer.category,
+      offer.city,
+      offer.seller,
+      offer.description,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(needle);
+  });
+  if (sort === "priceLow") rows.sort((a, b) => a.price - b.price);
+  if (sort === "priceHigh") rows.sort((a, b) => b.price - a.price);
+  if (sort === "alphabetical")
+    rows.sort((a, b) => a.title.localeCompare(b.title));
+  return rows;
+}
+
 export function guestOffers(offers) {
   return offers
-    .filter((o) => o.status === "Available" && o.remaining > 0)
+    .filter(isAvailable)
     .map(({ id, title, city, category, remaining, unit, photoUrl = null }) => ({
       id,
       title,
@@ -29,7 +168,7 @@ export function guestOffers(offers) {
 
 export function proposalValid(offer, qty, price) {
   return (
-    offer.status === "Available" &&
+    isAvailable(offer) &&
     Number.isFinite(qty) &&
     qty > 0 &&
     qty >= offer.min &&

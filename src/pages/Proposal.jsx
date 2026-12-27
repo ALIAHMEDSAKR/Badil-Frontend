@@ -1,14 +1,9 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "../lib/platform";
-import { proposalValid } from "../lib/market";
+import { hasOpenDeal, proposalValid } from "../lib/market";
 export default function Proposal({
-  locked,
   offer,
-  proposedQty,
-  setProposedQty,
-  proposedPrice,
-  setProposedPrice,
   deal,
   online,
   setDeal,
@@ -17,12 +12,15 @@ export default function Proposal({
   money,
 }) {
   const { t } = useTranslation();
+  const [proposedQty, setProposedQty] = React.useState(
+    String(offer.min || Math.min(offer.remaining, 1)),
+  );
+  const [proposedPrice, setProposedPrice] = React.useState(String(offer.price));
   return (
     <>
       <h1>{t("deals:proposeDeal")}</h1>
       <p>
-        {t(offer.title)} · {fmt(offer.remaining)}{" "}
-        {t("marketplace:" + offer.unit)}
+        {offer.title} · {fmt(offer.remaining)} {t("marketplace:" + offer.unit)}
       </p>
       <form
         onSubmit={(e) => {
@@ -30,12 +28,7 @@ export default function Proposal({
           const data = new FormData(e.currentTarget),
             qty = Number(data.get("qty")),
             price = Number(data.get("price"));
-          if (
-            locked ||
-            !proposalValid(offer, qty, price) ||
-            (deal &&
-              !["Completed", "Refunded", "Cancelled"].includes(deal.state))
-          ) {
+          if (!proposalValid(offer, qty, price) || hasOpenDeal(deal)) {
             notify("errors:checkAvailableStockPriceAndExistingDeal");
             return;
           }
