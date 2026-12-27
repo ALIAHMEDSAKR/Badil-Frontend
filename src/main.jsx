@@ -7,6 +7,14 @@ import Profile from "./pages/Profile";
 import Chat from "./pages/Chat";
 import Proposal from "./pages/Proposal";
 import Register from "./pages/Register";
+import Login from "./pages/Login";
+import PasswordRecovery from "./pages/PasswordRecovery";
+import {
+  accountId,
+  googleAccount,
+  loginDestination,
+  mockCredential,
+} from "./lib/mockAuth";
 import "./i18n";
 import { useTranslation } from "react-i18next";
 import React, {
@@ -138,6 +146,52 @@ function App() {
     setDrawer(false);
     nav(route);
   };
+  function enterAccount(identity) {
+    const id = accountId(identity.email);
+    if (!workspaces[id]) {
+      const { email, username, matchesPassword } = identity;
+      updateWorkspace(id, {
+        account: { email, username },
+        matchesPassword,
+        verification: "new",
+      });
+    }
+    setActor(id);
+    setQuery("");
+  }
+  function login(email, password) {
+    const id = accountId(email);
+    if (
+      registration &&
+      id === accountId(registration.email) &&
+      registration.matchesPassword(password)
+    ) {
+      go("/confirm");
+      return true;
+    }
+    const item = workspaces[id];
+    if (!item?.matchesPassword?.(password)) return false;
+    enterAccount(item.account);
+    return true;
+  }
+  function resetPassword(email, password) {
+    const id = accountId(email);
+    const matchesPassword = mockCredential(password);
+    if (registration && id === accountId(registration.email)) {
+      setRegistration({ ...registration, matchesPassword });
+    } else if (workspaces[id]?.matchesPassword) {
+      updateWorkspace(id, { matchesPassword });
+    } else {
+      return false;
+    }
+    return true;
+  }
+  const signedIn = (
+    <Navigate
+      to={workspace?.account ? loginDestination(workspace) : "/"}
+      replace
+    />
+  );
   function addNotice(message, route) {
     setInbox((list) => [...list, { message, route }]);
   }
@@ -158,7 +212,10 @@ function App() {
       : [
           ["/", t("common:marketplace")],
           ...(actor === "guest"
-            ? [["/register", t("auth:registerAccount")]]
+            ? [
+                ["/login", t("auth:login")],
+                ["/register", t("auth:registerAccount")],
+              ]
             : []),
           ...(factory
             ? [
@@ -173,11 +230,28 @@ function App() {
             : []),
         ];
   function linkList() {
-    return links.map(([url, title]) => (
-      <NavLink key={url} end to={url} onClick={() => setDrawer(false)}>
-        {title}
-      </NavLink>
-    ));
+    return (
+      <>
+        {links.map(([url, title]) => (
+          <NavLink key={url} end to={url} onClick={() => setDrawer(false)}>
+            {title}
+          </NavLink>
+        ))}
+        {workspace?.account && (
+          <button
+            onClick={() => {
+              setActor("guest");
+              setQuery("");
+              setDraft("");
+              setSendFailed(false);
+              go("/login");
+            }}
+          >
+            {t("auth:logout")}
+          </button>
+        )}
+      </>
+    );
   }
   const gated = info(t("errors:thisActionRequiresAnActiveApprovedFactory"));
   function trade(action) {
@@ -563,6 +637,29 @@ function App() {
             }
           />
           <Route
+            path="/login"
+            element={
+              actor === "guest" ? (
+                <Login
+                  onLogin={login}
+                  onGoogle={() => enterAccount(googleAccount)}
+                />
+              ) : (
+                signedIn
+              )
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              actor === "guest" ? (
+                <PasswordRecovery onReset={resetPassword} />
+              ) : (
+                signedIn
+              )
+            }
+          />
+          <Route
             path="/register"
             element={
               actor !== "guest" ? (
@@ -583,17 +680,10 @@ function App() {
           <Route
             path="/confirm"
             element={
-              actor !== "guest" || !registration ? (
-                <Navigate
-                  to={
-                    factory
-                      ? "/app/profile"
-                      : actor === "guest"
-                        ? "/register"
-                        : "/"
-                  }
-                  replace
-                />
+              actor !== "guest" ? (
+                signedIn
+              ) : !registration ? (
+                <Navigate to="/register" replace />
               ) : (
                 <>
                   <h1>{t("auth:confirmEmail")}</h1>
@@ -603,14 +693,8 @@ function App() {
                   </p>
                   <button
                     onClick={() => {
-                      const id = "account:" + registration.email.toLowerCase();
-                      updateWorkspace(id, {
-                        account: registration,
-                        verification: "new",
-                      });
+                      enterAccount(registration);
                       setRegistration(null);
-                      setActor(id);
-                      setQuery("");
                     }}
                   >
                     {t("auth:simulateConfirmation")}

@@ -176,6 +176,29 @@ form {
 article .buttons {
   margin-block-start: 1rem;
 }
+.auth {
+  max-inline-size: 32rem;
+  margin-inline: auto;
+}
+.auth form[hidden] {
+  display: none;
+}
+.auth article {
+  display: grid;
+  gap: 1rem;
+}
+.auth h2 {
+  margin: 0;
+}
+.auth .secondary {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+.auth a {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
 .chip,
 .info {
   background: var(--wash);
