@@ -1,0 +1,18 @@
+{
+  "flaggedDeal": "صفقة قيد المراجعة",
+  "adminInbox": "صندوق الإدارة",
+  "noOperationalNotices": "لا توجد تنبيهات إدارية.",
+  "markAllRead": "تمييز الكل كمقروء",
+  "dealReview": "مراجعة الصفقة",
+  "flagForReview": "إحالة للمراجعة",
+  "returnToMarketplace": "العودة للسوق",
+  "moderation": "مراجعة العرض",
+  "lock": "قفل العرض للمراجعة",
+  "unlock": "رفع قفل المراجعة",
+  "suspend": "تعليق حساب المالك",
+  "reactivate": "إعادة تنشيط حساب المالك",
+  "approve": "اعتماد المصنع",
+  "reject": "رفض المستندات",
+  "rejection": "سبب الرفض",
+  "locked": "مقفل"
+}

@@ -1,0 +1,18 @@
+{
+  "flaggedDeal": "Flagged deal",
+  "adminInbox": "Admin inbox",
+  "noOperationalNotices": "No operational notices.",
+  "markAllRead": "Mark all read",
+  "dealReview": "Deal review",
+  "flagForReview": "Flag for review",
+  "returnToMarketplace": "Return to marketplace",
+  "moderation": "Listing moderation",
+  "lock": "Apply moderation lock",
+  "unlock": "Clear moderation lock",
+  "suspend": "Suspend owner",
+  "reactivate": "Reactivate owner",
+  "approve": "Approve verification",
+  "reject": "Reject submission",
+  "rejection": "Reason for rejection",
+  "locked": "Locked"
+}
