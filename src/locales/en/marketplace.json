@@ -29,5 +29,6 @@
   "factoryCity": "Factory city",
   "quantityFilter": "Quantity filters",
   "minQty": "Minimum quantity",
-  "maxQty": "Maximum quantity"
+  "maxQty": "Maximum quantity",
+  "noAvailableOffers": "No available offers."
 }

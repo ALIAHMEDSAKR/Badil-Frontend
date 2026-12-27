@@ -29,5 +29,6 @@
   "factoryCity": "مدينة المصنع",
   "quantityFilter": "تصفية حسب الكمية",
   "minQty": "أقل كمية",
-  "maxQty": "أقصى كمية"
+  "maxQty": "أقصى كمية",
+  "noAvailableOffers": "لا توجد عروض متاحة."
 }

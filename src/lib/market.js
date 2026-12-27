@@ -16,13 +16,14 @@ export const sample = {
 export function guestOffers(offers) {
   return offers
     .filter((o) => o.status === "Available" && o.remaining > 0)
-    .map(({ id, title, city, category, remaining, unit }) => ({
+    .map(({ id, title, city, category, remaining, unit, photoUrl = null }) => ({
       id,
       title,
       city,
       category,
       remaining,
       unit,
+      photoUrl,
     }));
 }
 

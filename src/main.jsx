@@ -1,3 +1,5 @@
+import { useFeed } from "./lib/useFeed";
+import VerificationReview from "./pages/VerificationReview";
 import { convertQuantity, units } from "./lib/market";
 import AdminInbox from "./pages/AdminInbox";
 import Requests from "./pages/Requests";
@@ -18,6 +20,7 @@ import {
   HashRouter,
   Link,
   NavLink,
+  Navigate,
   Route,
   Routes,
   useLocation,
@@ -85,27 +88,36 @@ function App() {
   const [draft, setDraft] = useState(""),
     [messages, setMessages] = useState([]),
     [sendFailed, setSendFailed] = useState(false);
-  const [verification, setVerification] = useState("new"),
-    [profile, setProfile] = useState(null),
-    [documentName, setDocumentName] = useState("");
+  const [registration, setRegistration] = useState(null);
+  const [workspaces, setWorkspaces] = useState({
+    pending: { verification: "new" },
+    buyer: { verification: "approved" },
+    seller: { verification: "approved" },
+  });
+  const workspace = workspaces[actor];
+  const accounts = Object.entries(workspaces).filter(
+    ([, item]) => item.account,
+  );
+  function updateWorkspace(owner, changes) {
+    setWorkspaces((current) => ({
+      ...current,
+      [owner]: { ...current[owner], ...changes },
+    }));
+  }
   const [inbox, setInbox] = useState([]),
     [read, setRead] = useState([]),
     [requests, setRequests] = useState([]),
     [saved, setSaved] = useState([]);
   const [moderated, setModerated] = useState(false),
-    [suspended, setSuspended] = useState(false),
-    [rejection, setRejection] = useState("");
+    [suspended, setSuspended] = useState(false);
   const locked = moderated || suspended;
   const [reason, setReason] = useState("");
   const online = useSyncExternalStore(network.subscribe, network.current);
   const nav = useNavigate(),
     location = useLocation(),
     menu = useRef(null);
-  const approved =
-      actor === "buyer" ||
-      (actor === "seller" && !suspended) ||
-      (actor === "pending" && verification === "approved"),
-    factory = approved || actor === "pending";
+  const factory = Boolean(workspace) && !(actor === "seller" && suspended);
+  const approved = factory && workspace.verification === "approved";
 
   useEffect(() => subscribeNotices(setNotice), []);
   useEffect(() => {
@@ -129,8 +141,7 @@ function App() {
   function addNotice(message, route) {
     setInbox((list) => [...list, { message, route }]);
   }
-  const party =
-    actor === "pending" && verification === "approved" ? "buyer" : actor;
+  const party = approved && actor !== "seller" ? "buyer" : actor;
   const links =
     actor === "admin"
       ? [
@@ -146,11 +157,18 @@ function App() {
         ]
       : [
           ["/", t("common:marketplace")],
+          ...(actor === "guest"
+            ? [["/register", t("auth:registerAccount")]]
+            : []),
           ...(factory
             ? [
                 ["/app/profile", t("common:factoryProfile")],
-                ["/app/requests", t("common:materialRequests")],
-                ["/app/deals", t("common:deal")],
+                ...(approved
+                  ? [
+                      ["/app/requests", t("common:materialRequests")],
+                      ["/app/deals", t("common:deal")],
+                    ]
+                  : []),
               ]
             : []),
         ];
@@ -255,8 +273,10 @@ function App() {
   const [minQty, setMinQty] = useState(""),
     [maxQty, setMaxQty] = useState(""),
     [filterUnit, setFilterUnit] = useState("Kg");
+  const feed = useFeed(actor, offer, online);
+  const guestLoading = actor === "guest" && feed.status !== "ready";
   const catalogue = (
-    locked
+    locked || guestLoading
       ? []
       : actor === "guest"
         ? guestOffers([offer])
@@ -338,6 +358,11 @@ function App() {
               go(e.target.value === "admin" ? "/admin/inbox" : "/");
             }}
           >
+            {accounts.map(([id, item]) => (
+              <option key={id} value={id}>
+                {item.account.username}
+              </option>
+            ))}
             {Object.entries(personas).map(([id, v]) => (
               <option key={id} value={id}>
                 {t(v)}
@@ -415,9 +440,9 @@ function App() {
                     onClick={() =>
                       setSaved((v) => [
                         ...v.filter(
-                          (x) => x.owner !== party || x.q !== query.trim(),
+                          (x) => x.owner !== actor || x.q !== query.trim(),
                         ),
-                        { owner: party, q: query.trim() },
+                        { owner: actor, q: query.trim() },
                       ])
                     }
                   >
@@ -427,7 +452,7 @@ function App() {
                 {approved && saved.length > 0 && (
                   <div className="buttons">
                     {saved
-                      .filter((x) => x.owner === party)
+                      .filter((x) => x.owner === actor)
                       .map(({ q }) => (
                         <button key={q} onClick={() => setQuery(q)}>
                           {q}
@@ -438,6 +463,7 @@ function App() {
                 <h2>{t("marketplace:availableOffers")}</h2>
                 {catalogue.map((o) => (
                   <article key={o.id}>
+                    {o.photoUrl && <img src={o.photoUrl} alt={t(o.title)} />}
                     <span className="chip">{t(o.category)}</span>
                     <h2>{t(o.title)}</h2>
                     <p>
@@ -459,11 +485,6 @@ function App() {
                       {approved && (
                         <Link to="/app/chat">
                           {t("marketplace:listingChat")}
-                        </Link>
-                      )}
-                      {actor === "guest" && (
-                        <Link to="/register">
-                          {t("marketplace:registerAccount")}
                         </Link>
                       )}
                       {actor === "seller" && (
@@ -522,30 +543,80 @@ function App() {
                     </div>
                   </article>
                 ))}
-                {!catalogue.length &&
-                  info(t("marketplace:noMatchingOffersTryAnotherSearch"))}
+                {guestLoading ? (
+                  feed.status === "loading" ? (
+                    info(t("common:loading"))
+                  ) : (
+                    <button onClick={feed.retry}>{t("deals:retry")}</button>
+                  )
+                ) : (
+                  !catalogue.length &&
+                  info(
+                    t(
+                      query.trim() || (factory && (minQty || maxQty))
+                        ? "marketplace:noMatchingOffersTryAnotherSearch"
+                        : "marketplace:noAvailableOffers",
+                    ),
+                  )
+                )}
               </>
             }
           />
           <Route
             path="/register"
-            element={<Register setVerification={setVerification} go={go} />}
+            element={
+              actor !== "guest" ? (
+                <Navigate to="/" replace />
+              ) : registration ? (
+                <Navigate to="/confirm" replace />
+              ) : (
+                <Register
+                  accounts={accounts.map(([, item]) => item.account)}
+                  onRegister={(identity) => {
+                    setRegistration(identity);
+                    go("/confirm");
+                  }}
+                />
+              )
+            }
           />
           <Route
             path="/confirm"
             element={
-              <>
-                <h1>{t("auth:confirmEmail")}</h1>
-                {info(t("auth:localPreviewOfEmailConfirmation"))}
-                <button
-                  onClick={() => {
-                    setActor("pending");
-                    go("/app/profile");
-                  }}
-                >
-                  {t("auth:simulateConfirmation")}
-                </button>
-              </>
+              actor !== "guest" || !registration ? (
+                <Navigate
+                  to={
+                    factory
+                      ? "/app/profile"
+                      : actor === "guest"
+                        ? "/register"
+                        : "/"
+                  }
+                  replace
+                />
+              ) : (
+                <>
+                  <h1>{t("auth:confirmEmail")}</h1>
+                  {info(t("auth:localPreviewOfEmailConfirmation"))}
+                  <p>
+                    <bdi>{registration.email}</bdi>
+                  </p>
+                  <button
+                    onClick={() => {
+                      const id = "account:" + registration.email.toLowerCase();
+                      updateWorkspace(id, {
+                        account: registration,
+                        verification: "new",
+                      });
+                      setRegistration(null);
+                      setActor(id);
+                      setQuery("");
+                    }}
+                  >
+                    {t("auth:simulateConfirmation")}
+                  </button>
+                </>
+              )
             }
           />
           <Route
@@ -555,15 +626,10 @@ function App() {
                 gated
               ) : (
                 <Profile
-                  profile={profile}
-                  setProfile={setProfile}
-                  verification={verification}
-                  setVerification={setVerification}
+                  key={actor}
+                  workspace={workspace}
+                  update={(changes) => updateWorkspace(actor, changes)}
                   addNotice={addNotice}
-                  rejection={rejection}
-                  setRejection={setRejection}
-                  documentName={documentName}
-                  setDocumentName={setDocumentName}
                   info={info}
                 />
               )
@@ -687,39 +753,15 @@ function App() {
                       </button>
                     </article>
                   ))}
-                  {verification === "pending" && (
-                    <article>
-                      <h2>{t("auth:verification")}</h2>
-                      <p>{profile?.name}</p>
-                      <label>
-                        {t("admin:rejection")}
-                        <textarea
-                          value={reason}
-                          onChange={(e) => setReason(e.target.value)}
-                        />
-                      </label>
-                      <div className="buttons">
-                        <button
-                          onClick={() => {
-                            setVerification("approved");
-                            setRejection("");
-                          }}
-                        >
-                          {t("admin:approve")}
-                        </button>
-                        <button
-                          disabled={!reason.trim()}
-                          onClick={() => {
-                            setVerification("rejected");
-                            setRejection(reason.trim());
-                            setDocumentName("");
-                          }}
-                        >
-                          {t("admin:reject")}
-                        </button>
-                      </div>
-                    </article>
-                  )}
+                  {Object.entries(workspaces)
+                    .filter(([, item]) => item.verification === "pending")
+                    .map(([owner, item]) => (
+                      <VerificationReview
+                        key={owner}
+                        workspace={item}
+                        decide={(changes) => updateWorkspace(owner, changes)}
+                      />
+                    ))}
                 </>
               )
             }

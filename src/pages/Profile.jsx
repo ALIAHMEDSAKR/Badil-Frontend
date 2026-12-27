@@ -1,27 +1,25 @@
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "../lib/platform";
 import { pickFile } from "../lib/platform";
-export default function Profile({
-  profile,
-  setProfile,
-  verification,
-  setVerification,
-  addNotice,
-  rejection,
-  setRejection,
-  documentName,
-  setDocumentName,
-  info,
-}) {
+export default function Profile({ workspace, update, addNotice, info }) {
   const { t } = useTranslation();
+  const { profile, verification, rejection, account, submission } = workspace;
+  const [documentName, setDocumentName] = useState("");
   return (
     <>
       <h1>{t("auth:factoryProfile")}</h1>
+      {account && (
+        <p>
+          <bdi>{account.username}</bdi> · <bdi>{account.email}</bdi>
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          setProfile(Object.fromEntries(new FormData(e.currentTarget)));
+          update({
+            profile: Object.fromEntries(new FormData(e.currentTarget)),
+          });
           notify("auth:profileSavedLocally");
         }}
       >
@@ -41,6 +39,7 @@ export default function Profile({
               <input
                 required
                 name={k}
+                pattern={coord ? undefined : ".*\\S.*"}
                 defaultValue={profile?.[k]}
                 type={coord ? "number" : "text"}
                 step={coord ? "any" : undefined}
@@ -56,13 +55,23 @@ export default function Profile({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setVerification("pending");
-            setRejection("");
+            const fields = new FormData(e.currentTarget);
+            update({
+              verification: "pending",
+              rejection: "",
+              submission: {
+                register: fields.get("register").trim(),
+                tax: fields.get("tax").trim(),
+                documentName,
+              },
+            });
+            setDocumentName("");
             addNotice("auth:verificationSubmitted", "/admin/moderation");
           }}
         >
           <h2>{t("auth:verification")}</h2>
-          {rejection && info(rejection)}
+          {verification === "new" && info(t("auth:notSubmitted"))}
+          {rejection && info(t("auth:rejected") + " · " + rejection)}
           {verification === "approved" ? (
             info(t("auth:approved"))
           ) : verification === "pending" ? (
@@ -71,11 +80,21 @@ export default function Profile({
             <>
               <label>
                 {t("auth:commercialRegister")}
-                <input required />
+                <input
+                  required
+                  name="register"
+                  pattern={".*\\S.*"}
+                  defaultValue={submission?.register}
+                />
               </label>
               <label>
                 {t("auth:taxId")}
-                <input required />
+                <input
+                  required
+                  name="tax"
+                  pattern={".*\\S.*"}
+                  defaultValue={submission?.tax}
+                />
               </label>
               <button
                 type="button"

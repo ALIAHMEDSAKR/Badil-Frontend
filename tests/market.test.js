@@ -15,11 +15,16 @@ test("guest payload omits private fields and locked listings", () => {
     "category",
     "city",
     "id",
+    "photoUrl",
     "remaining",
     "title",
     "unit",
   ]);
   assert.deepEqual(guestOffers([{ ...sample, status: "Locked" }]), []);
+  assert.deepEqual(guestOffers([{ ...sample, remaining: 0 }]), []);
+  assert.equal(row.photoUrl, null);
+  const photoUrl = "./pet.webp";
+  assert.equal(guestOffers([{ ...sample, photoUrl }])[0].photoUrl, photoUrl);
 });
 test("only buyer in inspection can open a dispute", () => {
   assert.deepEqual(actions({ state: "EscrowFunded" }, "buyer"), {});
