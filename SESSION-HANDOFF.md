@@ -1,5 +1,9 @@
 # Badil frontend checkpoint · 27 December 2026
 
+## UI planning checkpoint
+
+[DESIGN.md](DESIGN.md) now records the Stitch audit, bilingual tokens, current and proposed screens, workflow corrections and 22 sequential slices. Planning complete. **Wait for explicit approval before Slice 1** (global design tokens and showcase landing at `/`). Today `/` still opens the marketplace. Slice 1 will move it to `/offers` and preserve guest privacy and navigation tests. No UI or test changes in this planning step. Verification below belongs to the previous implementation checkpoint.
+
 Resume on `work/frontend-foundation`. Run `rtk npm ci` on a fresh checkout and `rtk npm run dev` to explore the local preview. The persona selector changes the simulated user. Reloading clears business data and preserves the language preference.
 
 Read [DESIGN.md](DESIGN.md) for the approved UI rules and Capacitor plan, then [the API boundary](docs/api-boundary.md) for the proposed integration contract. Keep the original local Stitch export and requirements documents as references.
