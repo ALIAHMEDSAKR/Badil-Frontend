@@ -34,5 +34,19 @@
   "awaitingDeposit": "Awaiting deposit",
   "released": "Released",
   "held": "Held",
-  "estimate": "Estimated deal total"
+  "estimate": "Estimated deal total",
+  "chats": "Chats",
+  "noChats": "Start a conversation from an offer.",
+  "readOnly": "This conversation is read-only.",
+  "myDeals": "My deals",
+  "all": "All",
+  "active": "Active",
+  "reserved": "Reserved",
+  "counter": "Counter-offer",
+  "sendCounter": "Send counter-offer",
+  "confirmTerms": "Confirm terms",
+  "reject": "Reject proposal",
+  "withdraw": "Withdraw proposal",
+  "pendingBuyer": "Counter-offer awaiting buyer confirmation. No stock reserved.",
+  "pendingSeller": "Awaiting seller acceptance. No stock reserved."
 }

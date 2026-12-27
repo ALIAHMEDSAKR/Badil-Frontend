@@ -109,12 +109,14 @@ export function hasOpenDeal(deal) {
   );
 }
 
-export function canManage(offer, actor, deal) {
+export function canManage(offer, actor, deals) {
   return (
     offer?.owner === actor &&
     !offer.locked &&
     (isAvailable(offer) || offer.status === "Paused") &&
-    !(deal?.offerId === offer.id && hasOpenDeal(deal))
+    ![]
+      .concat(deals)
+      .some((deal) => deal?.offerId === offer.id && hasOpenDeal(deal))
   );
 }
 
@@ -181,7 +183,7 @@ export function proposalValid(offer, qty, price) {
 
 const moves = {
   Proposed: {
-    seller: { accept: "Accepted", cancel: "Cancelled" },
+    seller: { counter: "Proposed", accept: "Accepted", cancel: "Cancelled" },
     buyer: { cancel: "Cancelled" },
   },
   Accepted: {
@@ -202,30 +204,56 @@ export function actions(deal, actor) {
       [funded ? "refund" : "cancel"]: funded ? "Refunded" : "Cancelled",
     };
   }
+  if (deal.state === "Proposed" && deal.countered) {
+    if (actor === "buyer")
+      return {
+        confirmTerms: "Proposed",
+        counter: "Proposed",
+        cancel: "Cancelled",
+      };
+    if (actor === "seller") return { cancel: "Cancelled" };
+    return {};
+  }
   return moves[deal.state]?.[actor] ?? {};
 }
-export function transition(offer, deal, actor, action) {
+export function transition(offer, deal, actor, action, terms, deals = []) {
   const state = actions(deal, actor)[action];
-  if (!state) throw Error("unavailable");
+  if (typeof state !== "string") throw Error("unavailable");
+  if (action === "counter" || action === "confirmTerms") {
+    const { qty, price } = action === "counter" ? terms : deal;
+    if (!proposalValid(offer, qty, price)) throw Error("stock");
+    return {
+      offer,
+      deal: { ...deal, qty, price, countered: actor === "seller" },
+    };
+  }
   let remaining = offer.remaining;
   if (action === "accept") {
     if (!proposalValid(offer, deal.qty, deal.price)) throw Error("stock");
-    remaining -= deal.qty;
+    remaining = Math.round((remaining - deal.qty) * 100) / 100;
   }
   if (
     state === "Refunded" ||
     (state === "Cancelled" && deal.state === "Accepted")
   )
-    remaining += deal.qty;
-  // The preview has one deal. The API checks all outstanding reservations.
+    remaining = Math.round((remaining + deal.qty) * 100) / 100;
+  const reserved = deals.some(
+    (other) =>
+      other.id !== deal.id &&
+      other.offerId === offer.id &&
+      hasOpenDeal(other) &&
+      other.state !== "Proposed",
+  );
   const status =
-    offer.status === "Locked"
-      ? "Locked"
-      : remaining > 0
-        ? "Available"
-        : state === "Completed"
-          ? "Sold"
-          : "Reserved";
+    remaining === offer.remaining && state !== "Completed"
+      ? offer.status
+      : offer.status === "Locked"
+        ? "Locked"
+        : remaining > 0
+          ? "Available"
+          : state === "Completed" && !reserved
+            ? "Sold"
+            : "Reserved";
   return {
     offer: { ...offer, remaining, status },
     deal: { ...deal, state, review: false },

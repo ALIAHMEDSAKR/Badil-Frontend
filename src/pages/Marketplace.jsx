@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   canManage,
+  hasOpenDeal,
   filterOffers,
   guestOffers,
   isAvailable,
@@ -29,7 +30,7 @@ function ListingCard({
   fmt,
   detail,
   manage,
-  deal,
+  deals,
   change,
 }) {
   const { t } = useTranslation("marketplace");
@@ -37,7 +38,10 @@ function ListingCard({
   const owned = offer.owner === actor;
   const unit = t(offer.unit);
   const Heading = detail ? "h1" : "h2";
-  const mutable = approved && canManage(offer, actor, deal);
+  const mutable = approved && canManage(offer, actor, deals);
+  const negotiating = deals.some(
+    (d) => d.buyer === actor && d.offerId === offer.id && hasOpenDeal(d),
+  );
   return (
     <article className="listing">
       {offer.photoUrl && <img src={offer.photoUrl} alt={offer.title} />}
@@ -91,7 +95,11 @@ function ListingCard({
           )}
           {approved && !owned && isAvailable(offer) && (
             <>
-              <Link to={"/app/propose/" + offer.id}>{t("proposeDeal")}</Link>
+              {negotiating ? (
+                <Link to="/app/deals">{t("deals:myDeals")}</Link>
+              ) : (
+                <Link to={"/app/propose/" + offer.id}>{t("proposeDeal")}</Link>
+              )}
               <Link to={"/app/chat/" + offer.id}>{t("listingChat")}</Link>
             </>
           )}

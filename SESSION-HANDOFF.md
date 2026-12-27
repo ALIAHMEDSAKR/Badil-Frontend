@@ -14,11 +14,19 @@ Submit the commercial register number, tax ID and document for review. Switch to
 
 Select Approved buyer or Approved seller to search by material, city, category or seller, combine filters with compatible quantity ranges, sort by title, recency or unit price, and open listing details. Guests see public fields only. Pending factories can inspect pricing and seller identity. Approved factories can propose deals and start listing chats on other factories’ offers.
 
-Open My listings to publish, edit, pause, resume or delete offers. Factory profiles supply cities. The local preview accepts one optional JPEG, PNG or WebP up to 5 MB. Deletion requires confirmation and records Closed. Reserved and completed listings are read-only. Open deals block listing changes. Stock and completion follow deal actions. The preview still simulates one active deal at a time.
+Open My listings to publish, edit, pause, resume or delete offers. Factory profiles supply cities. The local preview accepts one optional JPEG, PNG or WebP up to 5 MB. Deletion requires confirmation and records Closed. Reserved and completed listings are read-only. Any open deal blocks listing changes.
+
+## Chat and deals
+
+Open Listing chat from an offer as Approved buyer. Send a message or propose a deal, switch to Approved seller and open Chats to reply. Each offer and initiating factory share one thread. Drafts and failed sends stay private to each participant across navigation and persona switches. Reconnect and choose Retry explicitly. Reload clears all mock threads and deals.
+
+Use the Deal link to open My deals. Active shows proposals, Reserved includes all open reservations through inspection and dispute, Completed shows settled sales and Cancelled includes refunds with their own status. One open negotiation is allowed per offer and buyer. Other deals remain accessible.
+
+Counter-offers are a local extension pending contract confirmation. They stay Proposed with no reservation. The buyer confirms seller terms, rejects or counters. Only seller acceptance reserves stock after revalidation. Cancellation before deposit or refund restores reserved stock once. Completion sets Sold automatically when stock is exhausted and the last reservation ends. No live endpoints are used.
 
 ## Last verification
 
-Production build, 7 unit tests and 11 Microsoft Edge browser tests passed. Coverage includes account recovery, verification, visibility rules, sorting and filters, listing edits and photo previews, Arabic mobile status filtering, offline chat and stock reservation.
+Production build, 9 unit tests and 14 Microsoft Edge browser tests passed. Coverage includes account recovery, verification, marketplace and listings, offline retry, private drafts, two-party chat, counter-offers, reservation conflicts, cancellation, completion history and Arabic mobile rejection.
 
 ```powershell
 rtk npm test

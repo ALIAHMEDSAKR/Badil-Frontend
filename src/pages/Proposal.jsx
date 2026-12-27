@@ -1,24 +1,26 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "../lib/platform";
-import { hasOpenDeal, proposalValid } from "../lib/market";
+import { proposalValid } from "../lib/market";
 export default function Proposal({
   offer,
-  deal,
+  counter,
   online,
   setDeal,
-  go,
+
   fmt,
   money,
 }) {
   const { t } = useTranslation();
   const [proposedQty, setProposedQty] = React.useState(
-    String(offer.min || Math.min(offer.remaining, 1)),
+    String(counter?.qty ?? (offer.min || Math.min(offer.remaining, 1))),
   );
-  const [proposedPrice, setProposedPrice] = React.useState(String(offer.price));
+  const [proposedPrice, setProposedPrice] = React.useState(
+    String(counter?.price ?? offer.price),
+  );
   return (
     <>
-      <h1>{t("deals:proposeDeal")}</h1>
+      {!counter && <h1>{t("deals:proposeDeal")}</h1>}
       <p>
         {offer.title} · {fmt(offer.remaining)} {t("marketplace:" + offer.unit)}
       </p>
@@ -28,19 +30,11 @@ export default function Proposal({
           const data = new FormData(e.currentTarget),
             qty = Number(data.get("qty")),
             price = Number(data.get("price"));
-          if (!proposalValid(offer, qty, price) || hasOpenDeal(deal)) {
+          if (!proposalValid(offer, qty, price) || !online) {
             notify("errors:checkAvailableStockPriceAndExistingDeal");
             return;
           }
-          setDeal({
-            qty,
-            price,
-            state: "Proposed",
-            review: false,
-            id: "BDL-" + Date.now().toString(36).toUpperCase(),
-            created: new Date().toISOString(),
-          });
-          go("/app/deals");
+          setDeal({ qty, price });
         }}
       >
         <label>
@@ -75,8 +69,10 @@ export default function Proposal({
         <p>
           {t("deals:aProposalReservesNoStockTransportIsExcludedFromEscrow")}
         </p>
-        <div className="bottom">
-          <button disabled={!online}>{t("deals:sendProposal")}</button>
+        <div className={counter ? "buttons" : "bottom"}>
+          <button disabled={!online}>
+            {t(counter ? "deals:sendCounter" : "deals:sendProposal")}
+          </button>
         </div>
       </form>
     </>

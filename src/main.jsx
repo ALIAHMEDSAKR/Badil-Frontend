@@ -41,13 +41,11 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  actions,
   canManage,
   hasOpenDeal,
   initialOffers,
   isAvailable,
   sample,
-  transition,
 } from "./lib/market";
 import { network, notify, subscribeNotices } from "./lib/platform";
 import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
@@ -64,27 +62,7 @@ const personas = {
   seller: "auth:approvedSeller",
   admin: "auth:administrator",
 };
-const labels = {
-  Proposed: "deals:proposed",
-  Accepted: "deals:accepted",
-  EscrowFunded: "deals:escrowFunded",
-  Shipped: "deals:shipped",
-  InInspection: "deals:inInspection",
-  Disputed: "deals:disputed",
-  Completed: "deals:completed",
-  Cancelled: "deals:cancelled",
-  Refunded: "deals:refunded",
-  accept: "deals:acceptAndReserve",
-  cancel: "deals:cancelDeal",
-  deposit: "deals:simulateDeposit",
-  ship: "deals:confirmShipment",
-  refund: "deals:refundBuyer",
-  deliver: "deals:confirmDelivery",
-  complete: "deals:acceptInspection",
-  dispute: "deals:openDispute",
-  award: "deals:releaseToSeller",
-  continue: "deals:continueDeal",
-};
+import Deals, { DealCard } from "./pages/Deals";
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -101,7 +79,7 @@ function App() {
     }).format(n);
   const [actor, setActor] = useState("guest"),
     [listings, setListings] = useState(initialOffers),
-    [deal, setDeal] = useState(null);
+    [deals, setDeals] = useState([]);
   const [filters, setFilters] = useState(defaultFilters),
     [drawer, setDrawer] = useState(false),
     [notice, setNotice] = useState("");
@@ -129,7 +107,6 @@ function App() {
   const [moderated, setModerated] = useState(false),
     [suspended, setSuspended] = useState(false);
 
-  const [reason, setReason] = useState("");
   const online = useSyncExternalStore(network.subscribe, network.current);
   const nav = useNavigate(),
     location = useLocation(),
@@ -141,7 +118,6 @@ function App() {
   useEffect(() => {
     setDrawer(false);
     setNotice("");
-    setReason("");
   }, [location.pathname]);
   useEffect(() => {
     if (drawer) menu.current?.showModal();
@@ -229,15 +205,7 @@ function App() {
       }),
     [listings, workspaces, t, moderated, suspended],
   );
-  const offer = offers.find((row) => row.id === deal?.offerId);
-  const party =
-    actor === "admin"
-      ? "admin"
-      : actor === offer?.owner
-        ? "seller"
-        : actor === deal?.buyer
-          ? "buyer"
-          : null;
+
   const actionRoute = useMatch("/app/:action/:id?");
   const editRoute = useMatch("/app/listings/:id/edit");
   const selectedId =
@@ -245,7 +213,77 @@ function App() {
   const selected = offers.find((row) => row.id === selectedId);
   const canTrade =
     approved && isAvailable(selected) && selected.owner !== actor;
-  const threadId = JSON.stringify([selectedId, actor]);
+  const buyer =
+    actionRoute?.params.action === "chat"
+      ? (new URLSearchParams(location.search).get("buyer") ?? actor)
+      : actor;
+  const threadId = JSON.stringify([selectedId, buyer]);
+  const thread = threads[threadId];
+  const participant =
+    approved &&
+    selected &&
+    (actor === buyer || actor === selected.owner) &&
+    buyer !== selected.owner;
+  const chatAllowed =
+    participant &&
+    (thread?.shared || (buyer === actor && (thread || canTrade)));
+  function factoryName(id) {
+    return (
+      workspaces[id].profile?.name || (id === "seller" ? sample.seller : "Nile")
+    );
+  }
+  function chatLink(id, buyer) {
+    return "/app/chat/" + id + "?" + new URLSearchParams({ buyer });
+  }
+  function updateThread(patch) {
+    setThreads((prev) => ({
+      ...prev,
+      [threadId]: {
+        buyer,
+        offerId: selectedId,
+        messages: [],
+        ...prev[threadId],
+        ...patch,
+      },
+    }));
+  }
+  const rows = deals.flatMap((deal) => {
+    const offer = offers.find((row) => row.id === deal.offerId);
+    const party =
+      actor === "admin"
+        ? "admin"
+        : actor === deal.buyer
+          ? "buyer"
+          : actor === offer.owner
+            ? "seller"
+            : null;
+    return party
+      ? [
+          {
+            deal,
+            party,
+            offer,
+            name: party === "buyer" ? offer.seller : factoryName(deal.buyer),
+            chat: chatLink(offer.id, deal.buyer),
+          },
+        ]
+      : [];
+  });
+  const current = rows.find(
+    ({ deal }) =>
+      deal.offerId === selectedId && deal.buyer === buyer && hasOpenDeal(deal),
+  );
+  const tradeProps = {
+    online,
+    money,
+    fmt,
+    info,
+    updateListing,
+    addNotice,
+    deals,
+    save: (next) =>
+      setDeals((all) => all.map((d) => (d.id === next.id ? next : d))),
+  };
   const city =
     workspace?.profile?.city ||
     t(actor === "seller" ? sample.city : "marketplace:cairo");
@@ -256,7 +294,7 @@ function App() {
   }
   function changeListing(id, changes) {
     const row = offers.find((item) => item.id === id);
-    if (!approved || !canManage(row, actor, deal)) return;
+    if (!approved || !canManage(row, actor, deals)) return;
     updateListing(id, changes);
     if (changes.status === "Closed") go("/app/listings");
   }
@@ -286,7 +324,7 @@ function App() {
     factory,
     money,
     fmt,
-    deal,
+    deals,
     change: changeListing,
   };
   const links =
@@ -317,6 +355,7 @@ function App() {
                   ? [
                       ["/app/listings", t("marketplace:myListings")],
                       ["/app/requests", t("common:materialRequests")],
+                      ["/app/chat", t("deals:chats")],
                       ["/app/deals", t("common:deal")],
                     ]
                   : []),
@@ -346,88 +385,7 @@ function App() {
     );
   }
   const gated = info(t("errors:thisActionRequiresAnActiveApprovedFactory"));
-  function trade(action) {
-    if (action === "accept" && offer.locked) {
-      notify("errors:availabilityChangedReviewRemainingStock");
-      return;
-    }
-    try {
-      const next = transition(offer, deal, party, action);
-      updateListing(offer.id, {
-        remaining: next.offer.remaining,
-        status: next.offer.status,
-      });
-      setDeal({
-        ...next.deal,
-        decisionNote: reason.trim() || deal.decisionNote,
-      });
-      setReason("");
-      if (action === "dispute")
-        addNotice("common:disputeAwaitingARuling", "/admin/review");
-    } catch {
-      notify("errors:availabilityChangedReviewRemainingStock");
-    }
-  }
-  function dealPanel() {
-    if (!deal || !party) return info(t("common:noDealYet"));
-    const choices = actions(deal, party),
-      needsNotes = deal.state === "Disputed" || deal.review;
-    return (
-      <article>
-        <p>
-          <span dir="ltr">{deal.id}</span> ·{" "}
-          {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-EG", {
-            dateStyle: "medium",
-            timeStyle: "short",
-            timeZone: "Africa/Cairo",
-          }).format(new Date(deal.created))}
-        </p>
-        <span className="chip">{t(labels[deal.state])}</span>
-        <h2>{offer.title}</h2>
-        <p>
-          {fmt(deal.qty)} {t("marketplace:" + offer.unit)} ·{" "}
-          {money(deal.qty * deal.price)}
-        </p>
-        <p>
-          {t("deals:escrow")}:{" "}
-          {t(
-            "deals:" +
-              ({
-                Proposed: "noPayment",
-                Accepted: "awaitingDeposit",
-                Cancelled: "noPayment",
-                Completed: "released",
-                Refunded: "refunded",
-              }[deal.state] || "held"),
-          )}
-        </p>
-        <p>{t("common:transportIsEstimatedSeparatelyFromEscrow")}</p>
-        {deal.review && info(t("common:underAdminReview"))}
-        {(needsNotes || choices.dispute) && (
-          <label>
-            {t("common:decisionOrDisputeReason")}
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
-        )}
-        <div className="buttons">
-          {Object.keys(choices).map((k) => (
-            <button
-              key={k}
-              disabled={
-                !online || ((needsNotes || k === "dispute") && !reason.trim())
-              }
-              onClick={() => trade(k)}
-            >
-              {t(labels[k])}
-            </button>
-          ))}
-        </div>
-      </article>
-    );
-  }
+
   return (
     <div
       onInvalidCapture={(e) => {
@@ -545,7 +503,7 @@ function App() {
           <Route
             path="/app/listings/:id/edit"
             element={
-              approved && canManage(selected, actor, deal) ? (
+              approved && canManage(selected, actor, deals) ? (
                 <ListingForm
                   key={selectedId}
                   offer={selected}
@@ -659,17 +617,28 @@ function App() {
           <Route
             path="/app/propose/:id?"
             element={
-              canTrade ? (
+              canTrade && !current ? (
                 <Proposal
                   key={selectedId}
                   offer={selected}
-                  deal={deal}
                   online={online}
-                  setDeal={(proposal) =>
-                    setDeal({ ...proposal, offerId: selectedId, buyer: actor })
-                  }
-                  go={go}
+                  setDeal={(proposal) => {
+                    updateThread({ shared: true });
+                    setDeals((all) => [
+                      {
+                        ...proposal,
+                        id: "BDL-" + Date.now().toString(36).toUpperCase(),
+                        created: new Date().toISOString(),
+                        state: "Proposed",
+                        offerId: selectedId,
+                        buyer: actor,
+                      },
+                      ...all,
+                    ]);
+                    go("/app/deals");
+                  }}
                   fmt={fmt}
+
                   money={money}
                 />
               ) : (
@@ -682,8 +651,8 @@ function App() {
             element={
               approved ? (
                 <>
-                  <h1>{t("deals:deal")}</h1>
-                  {dealPanel()}
+                  <h1>{t("deals:myDeals")}</h1>
+                  <Deals rows={rows} {...tradeProps} />
                 </>
               ) : (
                 gated
@@ -691,22 +660,45 @@ function App() {
             }
           />
           <Route
-            path="/app/chat/:id?"
+            path="/app/chat"
             element={
-              canTrade ? (
+              approved ? (
+                <Chat
+                  threads={Object.values(threads)}
+                  offers={offers}
+                  actor={actor}
+                  factoryName={factoryName}
+                  chatLink={chatLink}
+                />
+              ) : (
+                gated
+              )
+            }
+          />
+          <Route
+            path="/app/chat/:id"
+            element={
+              chatAllowed ? (
                 <Chat
                   key={threadId}
+                  actor={actor}
+                  buyer={buyer}
+                  factoryName={factoryName}
                   online={online}
                   offer={selected}
-                  messages={threads[threadId]}
-                  info={info}
-                  append={(message) =>
-                    setThreads((current) => ({
-                      ...current,
-                      [threadId]: [...(current[threadId] || []), message],
-                    }))
+                  thread={thread}
+                  update={updateThread}
+                  canPropose={canTrade && !current}
+                  writable={
+                    !selected.locked &&
+                    (isAvailable(selected) || !!current) &&
+                    !(suspended && buyer === "seller")
                   }
-                />
+                >
+                  {current && (
+                    <DealCard {...current} {...tradeProps} chat={null} />
+                  )}
+                </Chat>
               ) : (
                 gated
               )
@@ -728,13 +720,18 @@ function App() {
                       </button>
                       <button
                         onClick={() => {
-                          if (
-                            !suspended &&
-                            hasOpenDeal(deal) &&
-                            (offer.owner === "seller" ||
-                              deal.buyer === "seller")
-                          )
-                            setDeal({ ...deal, review: true });
+                          if (!suspended)
+                            setDeals((all) =>
+                              all.map((d) =>
+                                hasOpenDeal(d) &&
+                                (d.buyer === "seller" ||
+                                  offers.find((o) => o.id === d.offerId)
+                                    .owner === "seller")
+                                  ? { ...d, review: true }
+                                  : d,
+                              ),
+                            );
+
                           setSuspended((v) => !v);
                         }}
                       >
@@ -794,24 +791,7 @@ function App() {
               actor === "admin" ? (
                 <>
                   <h1>{t("admin:dealReview")}</h1>
-                  {dealPanel()}
-                  {deal &&
-                    !deal.review &&
-                    ![
-                      "Cancelled",
-                      "Refunded",
-                      "Completed",
-                      "Disputed",
-                    ].includes(deal.state) && (
-                      <button
-                        onClick={() => {
-                          setDeal({ ...deal, review: true });
-                          addNotice("admin:flaggedDeal", "/admin/review");
-                        }}
-                      >
-                        {t("admin:flagForReview")}
-                      </button>
-                    )}
+                  <Deals rows={rows} {...tradeProps} />
                 </>
               ) : (
                 gated
