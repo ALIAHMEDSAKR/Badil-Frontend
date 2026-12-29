@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 async function openMarketplace(page, actor) {
-  await page.goto("/");
+  await page.goto("/#/offers");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await page.getByLabel("Local preview").selectOption(actor);
 }
@@ -107,7 +107,7 @@ test("Arabic mobile listing status filter and reservation guard", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/#/offers");
   await page.locator(".preview select").selectOption("buyer");
   await page
     .getByRole("article")

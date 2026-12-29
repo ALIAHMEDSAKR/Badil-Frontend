@@ -1,9 +1,64 @@
 import { test, expect } from "@playwright/test";
 
+test("showcase keeps offers anonymous and opens public routes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/");
+  const main = page.getByRole("main");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
+    "font-size",
+    "28px",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Menu" })).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(main.getByRole("heading", { level: 1 })).toHaveCSS(
+    "font-size",
+    "40px",
+  );
+  await expect(main.getByRole("article")).toHaveCount(3);
+  await expect(main).not.toContainText(/Delta|Nile|EGP|Copper|Cotton|pallets/i);
+  await expect(main.getByRole("article").getByRole("link")).toHaveCount(0);
+  for (const [name, path] of [
+    ["Login", "/login"],
+    ["Register", "/register"],
+    ["Continue with Google", "/login?google"],
+  ]) {
+    await main.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL("/#" + path);
+    await expect(
+      main.locator(path.includes("?") ? "article" : "form"),
+    ).toBeVisible();
+    await page.goBack();
+  }
+  await main.getByRole("link", { name: "Plastics" }).click();
+  await expect(main.getByRole("article")).toHaveCount(1);
+  await expect(main.getByRole("article")).toContainText("Clear PET flakes");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(main.getByRole("article")).toHaveCount(4);
+  await page.getByRole("link", { name: "Badil", exact: true }).click();
+  await main.getByRole("link", { name: "Browse as Guest" }).click();
+  await expect(page).toHaveURL("/#/offers");
+  await expect(main.getByRole("article")).toHaveCount(4);
+  await expect(main).not.toContainText(/Delta|Nile|EGP/i);
+  await expect(main.locator(".listing-price")).toHaveCount(0);
+});
+
 test("guest can register from empty results and cannot skip registration", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/offers");
   await page.getByRole("button", { name: "English", exact: true }).click();
   const search = page.getByRole("searchbox");
   await search.fill("Alexandria");
@@ -132,7 +187,7 @@ test("offline chat preserves draft and sends once after retry", async ({
   page,
   context,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/offers");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await page.getByLabel("Local preview").selectOption("buyer");
   await page
@@ -158,7 +213,7 @@ test("mobile direction, chooser persistence and private guest projection", async
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/#/offers");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByText("Delta", { exact: false })).toHaveCount(0);
   await page.getByRole("button", { name: "English", exact: true }).click();
@@ -184,7 +239,7 @@ test("mobile direction, chooser persistence and private guest projection", async
 test("proposal uses hash navigation and acceptance reserves once", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/offers");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await page.getByLabel("Local preview").selectOption("buyer");
   await page

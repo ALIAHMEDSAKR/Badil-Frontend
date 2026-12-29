@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { googleAccount } from "../lib/mockAuth";
 
 export default function Login({ onLogin, onGoogle }) {
   const { t } = useTranslation("auth");
   const [invalid, setInvalid] = useState(false);
-  const [google, setGoogle] = useState(false);
+  const [params] = useSearchParams();
+  const [google, setGoogle] = useState(params.has("google"));
 
   function submit(event) {
     event.preventDefault();

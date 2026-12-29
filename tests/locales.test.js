@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const namespaces = [
   "common",
+  "landing",
   "auth",
   "marketplace",
   "deals",

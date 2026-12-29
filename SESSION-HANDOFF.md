@@ -1,8 +1,16 @@
-# Badil frontend checkpoint · 27 December 2026
+# Badil frontend checkpoint · 29 December 2026
 
 ## UI planning checkpoint
 
-[DESIGN.md](DESIGN.md) now records the Stitch audit, bilingual tokens, current and proposed screens, workflow corrections and 22 sequential slices. Planning complete. **Wait for explicit approval before Slice 1** (global design tokens and showcase landing at `/`). Today `/` still opens the marketplace. Slice 1 will move it to `/offers` and preserve guest privacy and navigation tests. No UI or test changes in this planning step. Verification below belongs to the previous implementation checkpoint.
+**Slice 2 implemented · 29 December 2026.** `src/Shell.jsx` provides public navigation, factory and admin rails, a mobile drawer, an account dialog and shared recovery views. English and Arabic RTL use the same routes. Theme follows the device until manually changed. Locale and theme preferences survive reloads. Drawer and account dialog use history entries for Back dismissal.
+
+Existing guards and network events drive access, suspension, unavailable and offline feedback. Preview-only routes `/#/system/expired`, `/#/system/rateLimited`, `/#/system/conflict` and `/#/system/unexpected` demonstrate recovery pending backend signals. They do not change session or business data.
+
+One production build passed. No browser or unit tests ran for Slice 2. Keyboard focus return, Back, long Arabic labels, narrow layouts, deep links and offline behavior remain unverified. Next is Slice 3 covering guest browsing, Terms, Privacy and Contact.
+
+**Slice 1 implemented · 27 December 2026.** Global light and dark tokens, local fonts, English and Arabic RTL styles follow [DESIGN.md](DESIGN.md). The showcase at `/` links to Browse as Guest, Login and Register. Marketplace navigation and test entry points now use `/offers` (`/#/offers` in the browser). Landing cards use the existing guest projection. Guest privacy assertions remain in place.
+
+Slice 1 production build and 9 unit tests passed. Browser results below predate Slices 1 and 2.
 
 Resume on `work/frontend-foundation`. Run `rtk npm ci` on a fresh checkout and `rtk npm run dev` to explore the local preview. The persona selector changes the simulated user. Reloading clears business data and preserves the language preference.
 

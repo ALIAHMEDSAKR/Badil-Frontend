@@ -1,3 +1,5 @@
+import { Navigation, SystemState } from "./Shell";
+import Landing from "./pages/Landing";
 import Marketplace, {
   defaultFilters,
   MyListings,
@@ -23,7 +25,6 @@ import "./i18n";
 import { useTranslation } from "react-i18next";
 import React, {
   useEffect,
-  useRef,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -31,8 +32,6 @@ import React, {
 import { createRoot } from "react-dom/client";
 import {
   HashRouter,
-  Link,
-  NavLink,
   Navigate,
   Route,
   Routes,
@@ -44,12 +43,16 @@ import {
   canManage,
   hasOpenDeal,
   initialOffers,
+  guestOffers,
   isAvailable,
   sample,
 } from "./lib/market";
 import { network, notify, subscribeNotices } from "./lib/platform";
 import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
 import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-700.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-600.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-700.css";
 import "@fontsource/instrument-sans/latin-400.css";
 import "@fontsource/instrument-sans/latin-600.css";
 import "@fontsource/spline-sans-mono/latin-500.css";
@@ -81,7 +84,6 @@ function App() {
     [listings, setListings] = useState(initialOffers),
     [deals, setDeals] = useState([]);
   const [filters, setFilters] = useState(defaultFilters),
-    [drawer, setDrawer] = useState(false),
     [notice, setNotice] = useState("");
   const [threads, setThreads] = useState({});
   const [registration, setRegistration] = useState(null);
@@ -108,30 +110,30 @@ function App() {
     [suspended, setSuspended] = useState(false);
 
   const online = useSyncExternalStore(network.subscribe, network.current);
-  const nav = useNavigate(),
-    location = useLocation(),
-    menu = useRef(null);
+  const nav = useNavigate();
+  const location = useLocation();
   const factory = Boolean(workspace) && !(actor === "seller" && suspended);
   const approved = factory && workspace.verification === "approved";
 
   useEffect(() => subscribeNotices(setNotice), []);
   useEffect(() => {
-    setDrawer(false);
     setNotice("");
-  }, [location.pathname]);
-  useEffect(() => {
-    if (drawer) menu.current?.showModal();
-    else menu.current?.close();
-  }, [drawer]);
+    const how = location.pathname === "/" && location.hash === "#how"
+      ? document.getElementById("how") : null;
+    if (how) {
+      how.focus();
+      how.scrollIntoView();
+    } else {
+      window.scrollTo(0, 0);
+      document.getElementById("main")?.focus({ preventScroll: true });
+    }
+  }, [location.pathname, location.hash]);
   const info = (text) => (
     <p role="status" className="info">
       {text}
     </p>
   );
-  const go = (route) => {
-    setDrawer(false);
-    nav(route);
-  };
+  const go = (route) => nav(route);
   function enterAccount(identity) {
     const id = accountId(identity.email);
     if (!workspaces[id]) {
@@ -174,7 +176,7 @@ function App() {
   }
   const signedIn = (
     <Navigate
-      to={workspace?.account ? loginDestination(workspace) : "/"}
+      to={workspace?.account ? loginDestination(workspace) : "/offers"}
       replace
     />
   );
@@ -341,9 +343,10 @@ function App() {
           ["/admin/moderation", t("admin:moderation")],
         ]
       : [
-          ["/", t("common:marketplace")],
+          ["/offers", t("common:marketplace")],
           ...(actor === "guest"
             ? [
+                ["/#how", t("landing:how")],
                 ["/login", t("auth:login")],
                 ["/register", t("auth:registerAccount")],
               ]
@@ -362,32 +365,19 @@ function App() {
               ]
             : []),
         ];
-  function linkList() {
-    return (
-      <>
-        {links.map(([url, title]) => (
-          <NavLink key={url} end to={url} onClick={() => setDrawer(false)}>
-            {title}
-          </NavLink>
-        ))}
-        {workspace?.account && (
-          <button
-            onClick={() => {
-              setActor("guest");
-              setFilters(defaultFilters);
-              go("/login");
-            }}
-          >
-            {t("auth:logout")}
-          </button>
-        )}
-      </>
-    );
-  }
-  const gated = info(t("errors:thisActionRequiresAnActiveApprovedFactory"));
+  const gated = (
+    <SystemState
+      title={actor === "seller" && suspended ? "suspended" : "forbidden"}
+      message={approved ? undefined : "thisActionRequiresAnActiveApprovedFactory"}
+      login={actor === "guest"}
+      verify={factory && !approved && location.pathname !== "/app/profile"}
+    />
+  );
+  const restricted = <SystemState title="forbidden" message="restricted" />;
 
   return (
     <div
+      className={actor === "guest" ? "public" : actor === "admin" ? "workspace admin" : "workspace"}
       onInvalidCapture={(e) => {
         const f = e.target;
         if (f.setCustomValidity)
@@ -407,32 +397,18 @@ function App() {
       >
         {t("common:skipToContent")}
       </a>
-      <header>
-        <Link to="/" className="brand">
-          {t("common:brand")}
-        </Link>
-        <nav className="desktop ms-auto">{linkList()}</nav>
-        <div className="tools">
-          <button onClick={() => i18n.changeLanguage(ar ? "en" : "ar")}>
-            {t("common:switchLanguage")}
-          </button>
-          <button className="menu" onClick={() => setDrawer(true)}>
-            {t("common:menu")}
-          </button>
-        </div>
-      </header>
-      <dialog
-        ref={menu}
-        onCancel={() => setDrawer(false)}
-        onClose={() => setDrawer(false)}
-      >
-        <button onClick={() => setDrawer(false)}>{t("common:close")}</button>
-        <nav>{linkList()}</nav>
-        <button onClick={() => i18n.changeLanguage(ar ? "en" : "ar")}>
-          {t("common:switchLanguage")}
-        </button>
-      </dialog>
-      <div className="preview">
+      <Navigation
+        links={links}
+        actor={actor}
+        identity={workspace?.account?.username ?? t(personas[actor])}
+        factory={factory}
+        logout={(replace) => {
+          setActor("guest");
+          setFilters(defaultFilters);
+          nav("/login", { replace });
+        }}
+      />
+      <div className="preview" hidden={location.pathname === "/"}>
         <label>
           {t("common:localPreview")}{" "}
           <select
@@ -440,7 +416,7 @@ function App() {
             onChange={(e) => {
               setActor(e.target.value);
               setFilters(defaultFilters);
-              go(e.target.value === "admin" ? "/admin/inbox" : "/");
+              go(e.target.value === "admin" ? "/admin/inbox" : "/offers");
             }}
           >
             {accounts.map(([id, item]) => (
@@ -457,11 +433,24 @@ function App() {
         </label>
       </div>
       <main className="text-start" id="main" tabIndex="-1">
-        {!online && info(t("errors:youAreOffline"))}
-        <div role="status">{notice && t(notice)}</div>
+        {!online && <p role="status" className="info offline">{t("errors:youAreOffline")}</p>}
+        <div role="status" className="notice">{notice && t(notice)}</div>
         <Routes>
           <Route
             path="/"
+            element={
+              <Landing
+                offers={guestOffers(offers)}
+                guest={actor === "guest"}
+                fmt={fmt}
+                factories={Object.keys(workspaces).length}
+                completed={deals.filter((d) => d.state === "Completed").length}
+                resetFilters={() => setFilters(defaultFilters)}
+              />
+            }
+          />
+          <Route
+            path="/offers"
             element={
               <Marketplace
                 {...listingProps}
@@ -511,7 +500,7 @@ function App() {
                   save={saveListing}
                 />
               ) : (
-                info(t("errors:pageUnavailable"))
+                <SystemState title="pageUnavailable" />
               )
             }
           />
@@ -542,7 +531,7 @@ function App() {
             path="/register"
             element={
               actor !== "guest" ? (
-                <Navigate to="/" replace />
+                <Navigate to="/offers" replace />
               ) : registration ? (
                 <Navigate to="/confirm" replace />
               ) : (
@@ -708,7 +697,7 @@ function App() {
             path="/admin/moderation"
             element={
               actor !== "admin" ? (
-                info(t("errors:restricted"))
+                restricted
               ) : (
                 <>
                   <h1>{t("admin:moderation")}</h1>
@@ -772,7 +761,7 @@ function App() {
             path="/admin/inbox"
             element={
               actor !== "admin" ? (
-                info(t("errors:restricted"))
+                restricted
               ) : (
                 <AdminInbox
                   inbox={inbox}
@@ -794,19 +783,18 @@ function App() {
                   <Deals rows={rows} {...tradeProps} />
                 </>
               ) : (
-                gated
+                restricted
               )
             }
           />
-          <Route
-            path="*"
-            element={
-              <>
-                <h1>{t("errors:pageUnavailable")}</h1>
-                <Link to="/">{t("admin:returnToMarketplace")}</Link>
-              </>
-            }
-          />
+          {["expired", "rateLimited", "conflict", "unexpected"].map((state) => (
+            <Route
+              key={state}
+              path={`/system/${state}`}
+              element={<SystemState title={state} login={state === "expired" && actor === "guest"} />}
+            />
+          ))}
+          <Route path="*" element={<SystemState title="pageUnavailable" />} />
         </Routes>
       </main>
     </div>

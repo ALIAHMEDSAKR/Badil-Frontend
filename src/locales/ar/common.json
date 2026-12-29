@@ -1,4 +1,7 @@
 {
+  "account": "الحساب",
+  "lightTheme": "استخدام المظهر الفاتح",
+  "darkTheme": "استخدام المظهر الداكن",
   "disputeAwaitingARuling": "نزاع يحتاج إلى قرار",
   "adminInbox": "صندوق الإدارة",
   "dealReview": "مراجعة الصفقات",

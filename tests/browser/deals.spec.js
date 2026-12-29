@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test("participants share messages, keep private drafts and negotiate in chat", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/offers");
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   await click("English");
@@ -46,7 +46,7 @@ test("participants share messages, keep private drafts and negotiate in chat", a
 test("completed reservation remains in history alongside a new proposal", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#/offers");
   await page.getByRole("button", { name: "English", exact: true }).click();
   const persona = page.getByLabel("Local preview");
   const act = async (actor, name) => {
@@ -66,7 +66,7 @@ test("completed reservation remains in history alongside a new proposal", async 
   await act("buyer", "Confirm delivery");
   await page.getByRole("button", { name: "Accept inspection" }).click();
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();
-  await page.goto("/#/");
+  await page.goto("/#/offers");
   await propose();
   await expect(page.getByRole("article")).toHaveCount(2);
   await page.getByRole("button", { name: "Completed (1)" }).click();
@@ -75,7 +75,7 @@ test("completed reservation remains in history alongside a new proposal", async 
 });
 test("Arabic mobile seller rejects a proposal", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
+  await page.goto("/#/offers");
   const persona = page.locator("select").first();
   await persona.selectOption("buyer");
   await page.locator('a[href="#/app/propose/pet"]').click();

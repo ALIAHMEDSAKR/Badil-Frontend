@@ -1,4 +1,7 @@
 {
+  "account": "Account",
+  "lightTheme": "Use light theme",
+  "darkTheme": "Use dark theme",
   "disputeAwaitingARuling": "Dispute awaiting a ruling",
   "adminInbox": "Admin inbox",
   "dealReview": "Deal review",

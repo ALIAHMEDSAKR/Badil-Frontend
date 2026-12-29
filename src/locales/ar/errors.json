@@ -1,4 +1,10 @@
 {
+  "forbidden": "الوصول غير مسموح",
+  "suspended": "حساب المصنع موقوف",
+  "expired": "انتهت صلاحية جلستك",
+  "rateLimited": "طلبات كثيرة. حاول مرة أخرى لاحقًا.",
+  "conflict": "تغيّرت المعلومات. راجع أحدث نسخة قبل المحاولة مرة أخرى.",
+  "unexpected": "حدث خطأ غير متوقع. حاول مرة أخرى.",
   "thisActionRequiresAnActiveApprovedFactory": "يتطلب هذا الإجراء مصنعاً نشطاً وموثّقاً.",
   "availabilityChangedReviewRemainingStock": "تغيّرت حالة العرض. راجع الكمية المتاحة.",
   "youAreOffline": "غير متصل بالشبكة",

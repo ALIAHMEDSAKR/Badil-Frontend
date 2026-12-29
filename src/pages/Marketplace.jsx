@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { SystemState } from "../Shell";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  categories,
   canManage,
   hasOpenDeal,
   filterOffers,
@@ -160,13 +162,13 @@ export function OfferDetails({ offer, ...props }) {
   const owned = offer?.owner === props.actor;
   return (
     <>
-      <Link to={owned ? "/app/listings" : "/"}>
+      <Link to={owned ? "/app/listings" : "/offers"}>
         {t(owned ? "myListings" : "common:marketplace")}
       </Link>
       {offer && offer.status !== "Closed" && (owned || isAvailable(offer)) ? (
         <ListingCard key={offer.id} {...props} offer={offer} detail />
       ) : (
-        <p role="status">{t("errors:pageUnavailable")}</p>
+        <SystemState title="pageUnavailable" />
       )}
     </>
   );
@@ -214,8 +216,8 @@ export function MyListings({ offers, ...props }) {
 
 export default function Marketplace({
   offers,
-  filters,
-  setFilters,
+  filters: storedFilters,
+  setFilters: storeFilters,
   saved,
   setSaved,
   online,
@@ -223,13 +225,33 @@ export default function Marketplace({
 }) {
   const { t } = useTranslation("marketplace");
   const { factory, approved, actor } = props;
+  const [params, setParams] = useSearchParams();
+  const category = params.get("category");
+  const filters =
+    category && categories.includes(category)
+      ? { ...storedFilters, category: "marketplace:" + category }
+      : storedFilters;
+  function setFilters(next) {
+    if (category && next.category !== filters.category)
+      setParams({}, { replace: true });
+    storeFilters({
+      ...next,
+      category:
+        category && next.category === filters.category ? "" : next.category,
+    });
+  }
   const feed = useFeed(actor, offers, online);
   const available = factory ? offers.filter(isAvailable) : guestOffers(offers);
   const invalid =
     filters.min < 0 ||
     filters.max < 0 ||
     (filters.min && filters.max && Number(filters.min) > Number(filters.max));
-  const rows = filterOffers(available, filters);
+  const rows = filterOffers(
+    available,
+    factory || !filters.category
+      ? filters
+      : { ...filters, category: t(filters.category) },
+  );
   const query = filters.query.trim();
   const field = (key) => ({
     value: filters[key],
@@ -249,6 +271,11 @@ export default function Marketplace({
         </p>
       </section>
       <section className="market-search">
+        {!factory && filters.category && (
+          <p>
+            {t("category")} &middot; {t(filters.category)}
+          </p>
+        )}
         <label>
           {t("searchByMaterialCategoryOrCity")}
           <input type="search" {...field("query")} />
