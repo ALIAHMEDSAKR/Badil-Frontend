@@ -14,6 +14,7 @@ import Profile from "./pages/Profile";
 import Chat from "./pages/Chat";
 import Proposal from "./pages/Proposal";
 import Register from "./pages/Register";
+import Confirmation from "./pages/Confirmation";
 import Login from "./pages/Login";
 import PasswordRecovery from "./pages/PasswordRecovery";
 import {
@@ -21,6 +22,7 @@ import {
   googleAccount,
   loginDestination,
   mockCredential,
+  previewToken,
 } from "./lib/mockAuth";
 import "./i18n";
 import { useTranslation } from "react-i18next";
@@ -88,6 +90,8 @@ function App() {
     [notice, setNotice] = useState("");
   const [threads, setThreads] = useState({});
   const [registration, setRegistration] = useState(null);
+  const [resetTicket, setResetTicket] = useState(null);
+  const [googleId, setGoogleId] = useState(null);
   const [workspaces, setWorkspaces] = useState({
     pending: { verification: "new" },
     buyer: { verification: "approved" },
@@ -134,52 +138,82 @@ function App() {
     </p>
   );
   const go = (route) => nav(route);
-  function enterAccount(identity) {
-    const id = accountId(identity.email);
-    if (!workspaces[id]) {
-      const { email, username, matchesPassword } = identity;
-      updateWorkspace(id, {
-        account: { email, username },
-        matchesPassword,
-        verification: "new",
-      });
-    }
+  const params = new URLSearchParams(location.search);
+  const pendingId = registration && accountId(registration.email);
+  function saveAccount({ email, username, matchesPassword }) {
+    updateWorkspace(accountId(email), {
+      account: { email, username },
+      matchesPassword,
+      verification: "new",
+    });
+  }
+  function enterAccount(id) {
     setActor(id);
     setFilters(defaultFilters);
   }
-  function login(email, password) {
+  function confirm(signIn) {
+    saveAccount(registration);
+    setRegistration(null);
+    if (signIn) enterAccount(pendingId);
+    else nav("/login", { replace: true, state: { confirmed: true } });
+  }
+  function resend() {
+    setRegistration({ ...registration, token: previewToken() });
+    if (location.pathname !== "/confirm" || params.has("token"))
+      nav("/confirm", { replace: true });
+  }
+  function login(email, password, linkGoogle = false) {
     const id = accountId(email);
-    if (
-      registration &&
-      id === accountId(registration.email) &&
-      registration.matchesPassword(password)
-    ) {
+    if (id === pendingId && registration.matchesPassword(password)) {
       go("/confirm");
-      return true;
+      return;
     }
     const item = workspaces[id];
-    if (!item?.matchesPassword?.(password)) return false;
-    enterAccount(item.account);
-    return true;
+    if (!item?.matchesPassword?.(password)) return "invalidCredentials";
+    if (item.suspended) return "suspendedAccount";
+    if (item.locked) return "lockedAccount";
+    if (linkGoogle) {
+      if (!online || googleId) return "googleError";
+      setGoogleId(id);
+    }
+    enterAccount(id);
   }
-  function resetPassword(email, password) {
+  function googleLogin() {
+    if (!online) return "googleError";
+    const id = googleId ?? accountId(googleAccount.email);
+    if (workspaces[id]?.suspended) return "suspendedAccount";
+    if (workspaces[id]?.locked) return "lockedAccount";
+    if (!workspaces[id]) saveAccount(googleAccount);
+    setGoogleId(id);
+    enterAccount(id);
+  }
+  function requestReset(email) {
     const id = accountId(email);
+    const ticket = { email, token: previewToken() };
+    const eligible = id === pendingId || workspaces[id]?.matchesPassword;
+    setResetTicket(eligible ? ticket : null);
+    return ticket;
+  }
+  const validReset = resetTicket && params.get("token") === resetTicket.token;
+  function resetPassword(ticket, password) {
+    if (!validReset || ticket !== resetTicket) return false;
+    const id = accountId(ticket.email);
     const matchesPassword = mockCredential(password);
-    if (registration && id === accountId(registration.email)) {
+    if (id === pendingId) {
       setRegistration({ ...registration, matchesPassword });
     } else if (workspaces[id]?.matchesPassword) {
       updateWorkspace(id, { matchesPassword });
     } else {
       return false;
     }
+    setResetTicket(null);
     return true;
   }
-  const signedIn = (
-    <Navigate
-      to={workspace?.account ? loginDestination(workspace) : "/offers"}
-      replace
-    />
-  );
+  const destination = workspace?.account ? loginDestination(workspace) : "/offers";
+  const from = location.state?.from;
+  const returnAllowed = workspace?.account && approved &&
+    /^\/app\/(profile|listings|requests|chat|deals)$/.test(from);
+  const signedIn = <Navigate to={returnAllowed ? from : destination} replace />;
   function addNotice(message, route) {
     setInbox((list) => [...list, { message, route }]);
   }
@@ -510,7 +544,8 @@ function App() {
               actor === "guest" ? (
                 <Login
                   onLogin={login}
-                  onGoogle={() => enterAccount(googleAccount)}
+                  onGoogle={googleLogin}
+                  canLink={!googleId && accounts.some(([, item]) => item.matchesPassword)}
                 />
               ) : (
                 signedIn
@@ -521,11 +556,21 @@ function App() {
             path="/forgot-password"
             element={
               actor === "guest" ? (
-                <PasswordRecovery onReset={resetPassword} />
+                <PasswordRecovery key="forgot" onRequest={requestReset} />
               ) : (
                 signedIn
               )
             }
+          />
+          <Route
+            path="/reset-password"
+            element={actor === "guest" ? (
+              <PasswordRecovery
+                key={location.search}
+                ticket={validReset ? resetTicket : null}
+                onReset={resetPassword}
+              />
+            ) : signedIn}
           />
           <Route
             path="/register"
@@ -538,39 +583,32 @@ function App() {
                 <Register
                   accounts={accounts.map(([, item]) => item.account)}
                   onRegister={(identity) => {
-                    setRegistration(identity);
+                    setRegistration({ ...identity, token: previewToken() });
                     go("/confirm");
                   }}
                 />
               )
             }
           />
-          <Route
-            path="/confirm"
-            element={
-              actor !== "guest" ? (
-                signedIn
-              ) : !registration ? (
-                <Navigate to="/register" replace />
-              ) : (
-                <>
-                  <h1>{t("auth:confirmEmail")}</h1>
-                  {info(t("auth:localPreviewOfEmailConfirmation"))}
-                  <p>
-                    <bdi>{registration.email}</bdi>
-                  </p>
-                  <button
-                    onClick={() => {
-                      enterAccount(registration);
-                      setRegistration(null);
-                    }}
-                  >
-                    {t("auth:simulateConfirmation")}
-                  </button>
-                </>
-              )
-            }
-          />
+          {["/confirm", "/confirm-email"].map((path) => {
+            const fromLink = path === "/confirm-email" || params.has("token");
+            return (
+              <Route
+                key={path}
+                path={path}
+                element={actor !== "guest" ? signedIn : !registration && !fromLink ? (
+                  <Navigate to="/register" replace />
+                ) : (
+                  <Confirmation
+                    registration={registration}
+                    fromLink={fromLink}
+                    confirm={confirm}
+                    resend={resend}
+                  />
+                )}
+              />
+            );
+          })}
           <Route
             path="/app/profile"
             element={

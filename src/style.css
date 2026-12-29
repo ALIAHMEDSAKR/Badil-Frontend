@@ -419,6 +419,64 @@ article .buttons {
 .auth {
   max-inline-size: 32rem;
   margin-inline: auto;
+  padding-block: clamp(0px, 4vh, 48px);
+  overflow-wrap: anywhere;
+}
+.auth h1 {
+  text-align: center;
+  margin-block-end: var(--gutter-lg);
+}
+.auth :is(form, article) {
+  border-block-start: 4px solid var(--primary);
+  padding: clamp(16px, 4vw, 32px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth label {
+  font: var(--label-lg);
+  gap: var(--gutter-sm);
+}
+.auth input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.auth input:focus {
+  border-color: var(--primary);
+}
+.auth input[aria-invalid="true"], .auth input:user-invalid {
+  border-color: var(--error);
+}
+.auth :is(small, form > p:first-child) {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}
+.auth [role="alert"], .auth > [role="status"] {
+  padding: 12px 16px;
+  border-radius: var(--rounded);
+  font: var(--body-md);
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+.auth > [role="status"] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.auth .buttons {
+  justify-content: center;
+}
+.auth a.cta {
+  text-decoration: none;
+}
+.auth .auth-error a {
+  display: flex;
+}
+@media (width < 640px) {
+  .auth {
+    padding-block: 0;
+  }
+  .auth .buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 .auth form[hidden] {
   display: none;

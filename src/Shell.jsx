@@ -148,12 +148,17 @@ export function Navigation({ links, actor, identity, factory, logout }) {
 
 export function SystemState({ title, message, login, verify }) {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   return (
     <section className="system-state">
       <h1>{t("errors:" + title)}</h1>
       {message && <p role="status">{t("errors:" + message)}</p>}
       <div className="buttons">
-        {login && <Link className="cta" to="/login">{t("auth:login")}</Link>}
+        {login && (
+          <Link className="cta" to="/login" state={{ from: pathname }}>
+            {t("auth:login")}
+          </Link>
+        )}
         {verify && <Link className="cta" to="/app/profile">{t("factoryProfile")}</Link>}
         <Link to="/offers">{t("admin:returnToMarketplace")}</Link>
       </div>

@@ -2,11 +2,17 @@
 
 ## UI planning checkpoint
 
+**Slice 4 implemented · 29 December 2026.** Registration, login, confirmation and password recovery use shared responsive English and Arabic RTL styles. The existing Simulate confirmation shortcut opens onboarding. The separate link from `/confirm` opens `/confirm-email` and returns to login after confirmation. Resending invalidates the previous link. `/forgot-password` gives a generic acknowledgment. Only eligible local accounts can use the latest single-use `/reset-password` link. Reload clears preview accounts and links.
+
+Google preview supports cancellation, offline errors, account creation and password-verified linking to a confirmed account before the demo identity is claimed. Preview denial screens use `/#/login?status=locked` and `/#/login?status=suspended`. Approved accounts can return to selected protected workspace pages after login. Email delivery, timed expiry, Google OAuth, enforced lockout and session revocation require backend integration.
+
+Production build passed on the first run, including the Slice 3 footer fix. No unit or browser tests ran. Next is Slice 5 covering factory dashboard, profile, onboarding and verification.
+
 **Slice 3 implemented · 29 December 2026.** Guest browsing at `/#/offers` uses the existing Available-only projection before search, category, city and quantity filters. Pages show four offers. Add another available listing in the preview to exercise paging. Empty results link to registration and login. The existing `/#/system/rateLimited` fixture uses a five-second retry delay. Live HTTP Retry-After handling awaits backend integration.
 
 Footer links open `/#/terms`, `/#/privacy` and `/#/contact`. Policies describe preview behavior only. Contact uses the existing guidance to contact the person sharing the preview. Draft review is local with no delivery. English and Arabic resources are in the public namespace.
 
-The single permitted production build failed on a missing JSX brace after PublicFooter in src/main.jsx. Fixed the brace afterward. Build remains unconfirmed. No unit or browser tests ran. Verify the build before starting Slice 4, registration, confirmation, login, Google and password recovery.
+The Slice 3 build initially failed on a missing JSX brace after PublicFooter. The Slice 4 build confirmed the fix.
 
 **Slice 2 implemented · 29 December 2026.** `src/Shell.jsx` provides public navigation, factory and admin rails, a mobile drawer, an account dialog and shared recovery views. English and Arabic RTL use the same routes. Theme follows the device until manually changed. Locale and theme preferences survive reloads. Drawer and account dialog use history entries for Back dismissal.
 
@@ -24,7 +30,7 @@ Read [DESIGN.md](DESIGN.md) for the approved UI rules and Capacitor plan, then [
 
 ## Local preview
 
-Guest search keeps registration accessible with zero results. Register with a sample email, username and password, simulate email confirmation, then save factory details and manual coordinates. Each account has its own profile and verification record. The preview discards passwords and keeps only the selected document name.
+Guest search keeps registration accessible with zero results. Register with a sample email, username and password, simulate email confirmation, then save factory details and manual coordinates. Each account has its own profile and verification record. Preview password checks use in-memory closures. The selected document name is retained without file contents.
 
 Submit the commercial register number, tax ID and document for review. Switch to Administrator and open the verification notice to approve or reject with a reason. Select the registered username to correct and resubmit. Pending accounts can browse and access their profile. All four workflows use local fixtures.
 

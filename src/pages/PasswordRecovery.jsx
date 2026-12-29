@@ -1,16 +1,19 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
-export default function PasswordRecovery({ onReset }) {
+export default function PasswordRecovery({ onRequest, onReset, ticket }) {
   const { t } = useTranslation("auth");
-  const [step, setStep] = useState("forgot");
-  const [email, setEmail] = useState("");
+  const navigate = useNavigate();
+  const [step, setStep] = useState(
+    onRequest ? "forgot" : ticket ? "resetPassword" : "resetUnavailable",
+  );
+  const [link, setLink] = useState(null);
   const [error, setError] = useState("");
 
   function request(event) {
     event.preventDefault();
-    setEmail(new FormData(event.currentTarget).get("email").trim());
+    setLink(onRequest(new FormData(event.currentTarget).get("email").trim()));
     setStep("checkEmail");
   }
 
@@ -22,14 +25,15 @@ export default function PasswordRecovery({ onReset }) {
       setError("mismatch");
       return;
     }
-    setStep(onReset(email, password) ? "passwordChanged" : "resetUnavailable");
+    setStep(onReset(ticket, password) ? "passwordChanged" : "resetUnavailable");
   }
 
   return (
     <section className="auth">
-      <h1>{t(step)}</h1>
+      <h1 aria-live="polite">{t(step)}</h1>
       {step === "forgot" && (
         <form onSubmit={request}>
+          <p>{t("requestHelp")}</p>
           <label>
             {t("email")}
             <input
@@ -47,9 +51,9 @@ export default function PasswordRecovery({ onReset }) {
         <article>
           <p role="status">{t("resetSent")}</p>
           <p>
-            <bdi>{email}</bdi>
+            <bdi>{link.email}</bdi>
           </p>
-          <button onClick={() => setStep("resetPassword")}>
+          <button onClick={() => navigate("/reset-password?token=" + link.token)}>
             {t("openReset")}
           </button>
         </article>
@@ -57,7 +61,7 @@ export default function PasswordRecovery({ onReset }) {
       {step === "resetPassword" && (
         <form onSubmit={reset} onInput={() => setError("")}>
           <p>
-            <bdi>{email}</bdi>
+            <bdi>{ticket.email}</bdi>
           </p>
           <label>
             {t("newPassword")}
@@ -76,11 +80,13 @@ export default function PasswordRecovery({ onReset }) {
             <input
               type="password"
               name="repeat"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "repeat-error" : undefined}
               autoComplete="new-password"
               required
             />
           </label>
-          {error && <p role="alert">{t(error)}</p>}
+          {error && <p id="repeat-error" role="alert">{t(error)}</p>}
           <button>{t("resetPassword")}</button>
         </form>
       )}
@@ -89,7 +95,7 @@ export default function PasswordRecovery({ onReset }) {
       <div className="buttons">
         <Link to="/login">{t("backToLogin")}</Link>
         {["checkEmail", "resetUnavailable"].includes(step) && (
-          <button className="secondary" onClick={() => setStep("forgot")}>
+          <button className="secondary" onClick={() => onRequest ? setStep("forgot") : navigate("/forgot-password", { replace: true })}>
             {t("tryAgain")}
           </button>
         )}

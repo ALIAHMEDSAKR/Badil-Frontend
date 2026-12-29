@@ -6,7 +6,7 @@ export default function Register({ accounts, onRegister }) {
   const { t } = useTranslation();
   const [duplicate, setDuplicate] = React.useState(false);
   return (
-    <>
+    <section className="auth">
       <h1>{t("auth:registerAccount")}</h1>
       <form
         onInput={() => setDuplicate(false)}
@@ -44,18 +44,19 @@ export default function Register({ accounts, onRegister }) {
               required
               name={name}
               type={type}
-              dir={type === "email" ? "ltr" : undefined}
+              dir={type === "email" ? "ltr" : "auto"}
+              aria-describedby={type === "password" ? "password-help" : undefined}
               minLength={type === "password" ? 8 : undefined}
               pattern={name === "username" ? ".*\\S.*" : undefined}
               autoComplete={name === "password" ? "new-password" : name}
             />
           </label>
         ))}
-        <small>{t("auth:passwordHelp")}</small>
+        <small id="password-help">{t("auth:passwordHelp")}</small>
         {duplicate && <p role="alert">{t("auth:duplicateAccount")}</p>}
         <button>{t("auth:continue")}</button>
         <Link to="/login">{t("auth:login")}</Link>
       </form>
-    </>
+    </section>
   );
 }
