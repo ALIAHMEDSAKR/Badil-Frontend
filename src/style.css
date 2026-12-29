@@ -592,6 +592,94 @@ summary {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: 1rem;
 }
+.public .market-search {
+  padding: var(--gutter-lg);
+  border-radius: var(--rounded-md);
+  background: var(--surface-container-low);
+}
+.market-search :is(label, input, select), .public-info :is(label, input, textarea) {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.guest-grid {
+  margin-block: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.guest-grid h2 {
+  font: var(--headline-sm);
+}
+.guest-grid .listing img, .material-art {
+  block-size: 144px;
+  margin-block-end: 16px;
+  border-radius: var(--rounded);
+}
+.material-art {
+  display: grid;
+  place-items: center;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.material-art svg {
+  inline-size: 96px;
+}
+.paging, .public-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+}
+.public-footer {
+  margin-block-start: var(--section);
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--outline-variant);
+  font: var(--label-lg);
+}
+.public-footer a, .public-info > a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.public-info {
+  max-inline-size: 44rem;
+  margin-inline: auto;
+}
+.public-info form {
+  max-inline-size: none;
+}
+.public-info nav {
+  color: var(--secondary);
+  background: var(--surface-container-low);
+  border-radius: var(--rounded);
+}
+.public-info h2 {
+  font: var(--headline-sm);
+}
+.public-info section:first-child h2, .public-info form h2 {
+  margin-block: 0 8px;
+}
+.draft-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  background: var(--surface-container-low);
+}
+@media (width < 1120px) {
+  .guest-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width < 640px) {
+  .guest-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .public .market-search, .listing-grid.guest-grid .listing, .public-info :is(article, form) {
+    padding: 16px;
+  }
+  .public-info nav {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
 .listing-meta {
   display: flex;
   flex-wrap: wrap;
@@ -697,8 +785,7 @@ button.outline-action {
 .steps,
 .samples,
 .stats,
-.stats dl,
-.landing footer {
+.stats dl {
   display: grid;
   gap: var(--gutter-lg);
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -845,8 +932,7 @@ button.outline-action {
   }
   .showcase,
   .steps,
-  .samples,
-  .landing footer {
+  .samples {
     grid-template-columns: minmax(0, 1fr);
   }
   .showcase {
@@ -885,9 +971,6 @@ button.outline-action {
   }
   .showcase .buttons .cta:first-child {
     flex-basis: 100%;
-  }
-  .landing footer {
-    gap: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

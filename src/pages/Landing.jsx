@@ -156,14 +156,6 @@ export default function Landing({
           </details>
         ))}
       </section>
-      <footer>
-        {["terms", "privacy", "contact"].map((key) => (
-          <details key={key}>
-            <summary>{t(key)}</summary>
-            <p>{t(key === "terms" ? "paymentBody" : key + "Body")}</p>
-          </details>
-        ))}
-      </footer>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Contact, Policy, PublicFooter, RateLimited } from "./pages/PublicInfo";
 import { Navigation, SystemState } from "./Shell";
 import Landing from "./pages/Landing";
 import Marketplace, {
@@ -118,11 +119,10 @@ function App() {
   useEffect(() => subscribeNotices(setNotice), []);
   useEffect(() => {
     setNotice("");
-    const how = location.pathname === "/" && location.hash === "#how"
-      ? document.getElementById("how") : null;
-    if (how) {
-      how.focus();
-      how.scrollIntoView();
+    const section = document.getElementById(location.hash.slice(1));
+    if (section?.matches("main h2[tabindex]")) {
+      section.focus();
+      section.scrollIntoView();
     } else {
       window.scrollTo(0, 0);
       document.getElementById("main")?.focus({ preventScroll: true });
@@ -787,7 +787,11 @@ function App() {
               )
             }
           />
-          {["expired", "rateLimited", "conflict", "unexpected"].map((state) => (
+          <Route path="/terms" element={<Policy page="terms" />} />
+          <Route path="/privacy" element={<Policy page="privacy" />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/system/rateLimited" element={<RateLimited retryAfter={5} />} />
+          {["expired", "conflict", "unexpected"].map((state) => (
             <Route
               key={state}
               path={`/system/${state}`}
@@ -796,6 +800,9 @@ function App() {
           ))}
           <Route path="*" element={<SystemState title="pageUnavailable" />} />
         </Routes>
+        {(actor === "guest" || ["/", "/terms", "/privacy", "/contact"].includes(location.pathname)) && (
+          <PublicFooter />
+        )}
       </main>
     </div>
   );

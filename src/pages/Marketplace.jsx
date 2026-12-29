@@ -37,6 +37,7 @@ function ListingCard({
 }) {
   const { t } = useTranslation("marketplace");
   const [confirming, setConfirming] = useState(false);
+  const [failedPhoto, setFailedPhoto] = useState(null);
   const owned = offer.owner === actor;
   const unit = t(offer.unit);
   const Heading = detail ? "h1" : "h2";
@@ -46,7 +47,15 @@ function ListingCard({
   );
   return (
     <article className="listing">
-      {offer.photoUrl && <img src={offer.photoUrl} alt={offer.title} />}
+      {offer.photoUrl && offer.photoUrl !== failedPhoto ? (
+        <img src={offer.photoUrl} alt={offer.title} onError={() => setFailedPhoto(offer.photoUrl)} />
+      ) : !factory && (
+        <div className="material-art" aria-hidden="true">
+          <svg viewBox="0 0 100 80" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M10 47 30 37 50 47 30 57Z M10 47v20l20 10 20-10V47 M30 57v20 M50 47l20-10 20 10-20 10Z M50 67l20 10 20-10V47 M70 57v20 M30 17 50 7l20 10-20 10Z M30 17v20l20 10 20-10V17 M50 27v20" />
+          </svg>
+        </div>
+      )}
       <div className="listing-meta">
         <span className="chip">{offer.category}</span>
         {(manage || detail) && (
@@ -231,7 +240,9 @@ export default function Marketplace({
     category && categories.includes(category)
       ? { ...storedFilters, category: "marketplace:" + category }
       : storedFilters;
+  const [page, setPage] = useState(1);
   function setFilters(next) {
+    setPage(1);
     if (category && next.category !== filters.category)
       setParams({}, { replace: true });
     storeFilters({
@@ -246,12 +257,21 @@ export default function Marketplace({
     filters.min < 0 ||
     filters.max < 0 ||
     (filters.min && filters.max && Number(filters.min) > Number(filters.max));
-  const rows = filterOffers(
-    available,
-    factory || !filters.category
-      ? filters
-      : { ...filters, category: t(filters.category) },
-  );
+  const publicCities = ["marketplace:alexandria", "marketplace:cairo"];
+  const rows = filterOffers(available, factory ? filters : {
+    ...filters,
+    category: filters.category && t(filters.category),
+    city: publicCities.includes(filters.city) ? t(filters.city) : filters.city,
+  });
+  const pageSize = 4;
+  const pages = Math.ceil(rows.length / pageSize);
+  const current = Math.min(page, pages);
+  const visible = factory ? rows : rows.slice((current - 1) * pageSize, current * pageSize);
+  function changePage(next) {
+    setPage(next);
+    document.getElementById("results").focus();
+    document.getElementById("results").scrollIntoView();
+  }
   const query = filters.query.trim();
   const field = (key) => ({
     value: filters[key],
@@ -270,7 +290,7 @@ export default function Marketplace({
           )}
         </p>
       </section>
-      <section className="market-search">
+      <section className="market-search" role="search">
         {!factory && filters.category && (
           <p>
             {t("category")} &middot; {t(filters.category)}
@@ -278,8 +298,32 @@ export default function Marketplace({
         )}
         <label>
           {t("searchByMaterialCategoryOrCity")}
-          <input type="search" {...field("query")} />
+          <input type="search" dir="auto" {...field("query")} />
         </label>
+        {!factory && (
+          <div className="filters">
+            <label>
+              {t("category")}
+              <select {...field("category")}>
+                <option value="">{t("all")}</option>
+                {categories.map((key) => (
+                  <option key={key} value={"marketplace:" + key}>{t(key)}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("city")}
+              <select {...field("city")}>
+                <option value="">{t("all")}</option>
+                {[...new Set(available.map((offer) => offer.city))].map((city) => (
+                  <option key={city} value={publicCities.find((key) => t(key) === city) ?? city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         {factory && (
           <>
             <div className="filters">
@@ -313,29 +357,29 @@ export default function Marketplace({
                 </select>
               </label>
             </div>
-            <details>
-              <summary>{t("quantityFilter")}</summary>
-              <div className="filters">
-                {["min", "max"].map((k) => (
-                  <label key={k}>
-                    {t(k + "Qty")}
-                    <input type="number" min="0" step="any" {...field(k)} />
-                  </label>
-                ))}
-                <label>
-                  {t("unit")}
-                  <select {...field("unit")}>
-                    {units.map((u) => (
-                      <option key={u} value={u}>
-                        {t(u)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            </details>
           </>
         )}
+        <details>
+          <summary>{t("quantityFilter")}</summary>
+          <div className="filters">
+            {["min", "max"].map((k) => (
+              <label key={k}>
+                {t(k + "Qty")}
+                <input type="number" min="0" step="any" {...field(k)} />
+              </label>
+            ))}
+            <label>
+              {t("unit")}
+              <select {...field("unit")}>
+                {units.map((u) => (
+                  <option key={u} value={u}>
+                    {t(u)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </details>
         <div className="buttons">
           {filtered && (
             <button
@@ -370,25 +414,51 @@ export default function Marketplace({
               ))}
         </div>
       </section>
-      <h2>{t("availableOffers")}</h2>
+      <h2 id="results" tabIndex="-1">{t("availableOffers")}</h2>
       {feed.status === "loading" ? (
         <p role="status">{t("common:loading")}</p>
       ) : feed.status === "error" ? (
-        <button onClick={feed.retry}>{t("deals:retry")}</button>
+        <div className="buttons">
+          <p role="alert">{t("public:loadError")}</p>
+          <button onClick={feed.retry}>{t("deals:retry")}</button>
+        </div>
       ) : invalid ? (
         <p role="alert">{t("invalidRange")}</p>
       ) : rows.length ? (
-        <section className="listing-grid">
-          {rows.map((offer) => (
-            <ListingCard {...props} key={offer.id} offer={offer} />
-          ))}
-        </section>
-      ) : (
-        <p role="status" className="info">
-          {t(
-            filtered ? "noMatchingOffersTryAnotherSearch" : "noAvailableOffers",
+        <>
+          {!factory && (
+            <p role="status">
+              {t("public:results", { total: props.fmt(rows.length), page: props.fmt(current), pages: props.fmt(pages) })}
+            </p>
           )}
-        </p>
+          <section className={factory ? "listing-grid" : "listing-grid guest-grid"}>
+            {visible.map((offer) => (
+              <ListingCard {...props} key={offer.id} offer={offer} />
+            ))}
+          </section>
+          {!factory && pages > 1 && (
+            <nav className="paging" aria-label={t("public:pages")}>
+              <button disabled={current === 1} onClick={() => changePage(current - 1)}>
+                {t("public:previous")}
+              </button>
+              <button disabled={current === pages} onClick={() => changePage(current + 1)}>
+                {t("public:next")}
+              </button>
+            </nav>
+          )}
+        </>
+      ) : (
+        <div className="info">
+          <p role="status">
+            {t(filtered ? "noMatchingOffersTryAnotherSearch" : "noAvailableOffers")}
+          </p>
+          {actor === "guest" && (
+            <div className="buttons">
+              <Link className="cta" to="/register">{t("public:join")}</Link>
+              <Link to="/login">{t("public:signIn")}</Link>
+            </div>
+          )}
+        </div>
       )}
     </>
   );

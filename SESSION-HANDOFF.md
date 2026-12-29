@@ -2,11 +2,17 @@
 
 ## UI planning checkpoint
 
+**Slice 3 implemented · 29 December 2026.** Guest browsing at `/#/offers` uses the existing Available-only projection before search, category, city and quantity filters. Pages show four offers. Add another available listing in the preview to exercise paging. Empty results link to registration and login. The existing `/#/system/rateLimited` fixture uses a five-second retry delay. Live HTTP Retry-After handling awaits backend integration.
+
+Footer links open `/#/terms`, `/#/privacy` and `/#/contact`. Policies describe preview behavior only. Contact uses the existing guidance to contact the person sharing the preview. Draft review is local with no delivery. English and Arabic resources are in the public namespace.
+
+The single permitted production build failed on a missing JSX brace after PublicFooter in src/main.jsx. Fixed the brace afterward. Build remains unconfirmed. No unit or browser tests ran. Verify the build before starting Slice 4, registration, confirmation, login, Google and password recovery.
+
 **Slice 2 implemented · 29 December 2026.** `src/Shell.jsx` provides public navigation, factory and admin rails, a mobile drawer, an account dialog and shared recovery views. English and Arabic RTL use the same routes. Theme follows the device until manually changed. Locale and theme preferences survive reloads. Drawer and account dialog use history entries for Back dismissal.
 
 Existing guards and network events drive access, suspension, unavailable and offline feedback. Preview-only routes `/#/system/expired`, `/#/system/rateLimited`, `/#/system/conflict` and `/#/system/unexpected` demonstrate recovery pending backend signals. They do not change session or business data.
 
-One production build passed. No browser or unit tests ran for Slice 2. Keyboard focus return, Back, long Arabic labels, narrow layouts, deep links and offline behavior remain unverified. Next is Slice 3 covering guest browsing, Terms, Privacy and Contact.
+One production build passed. No browser or unit tests ran for Slice 2. Keyboard focus return, Back, long Arabic labels, narrow layouts, deep links and offline behavior remain unverified.
 
 **Slice 1 implemented · 27 December 2026.** Global light and dark tokens, local fonts, English and Arabic RTL styles follow [DESIGN.md](DESIGN.md). The showcase at `/` links to Browse as Guest, Login and Register. Marketplace navigation and test entry points now use `/offers` (`/#/offers` in the browser). Landing cards use the existing guest projection. Guest privacy assertions remain in place.
 
