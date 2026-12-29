@@ -2,11 +2,17 @@
 
 ## UI planning checkpoint
 
+**Slice 5 implemented · 29 December 2026.** Approved accounts now land on `/app` unless returning to an authorized destination. Other accounts keep `/app/profile` onboarding with access to the dashboard and marketplace. The factory dashboard shows available offers, open unlocked requests, in-progress deals (including proposals) and completed deals. Approved factories can open the matching filtered lists.
+
+Profile editing includes an optional in-memory logo using existing listing image validation. Device location is opt-in with manual coordinates available throughout. The profile and `/app/verification` share submission, rejection, correction and resubmission behavior. Verification keeps the file name only. Private file delivery still requires backend integration. English and Arabic RTL resources include the new factory namespace.
+
+Production build passed once. No unit or browser tests ran. Verify location denial, narrow RTL layout, account switching, count links and review/resubmission in a future browser pass. Next is Slice 6, user and factory settings.
+
 **Slice 4 implemented · 29 December 2026.** Registration, login, confirmation and password recovery use shared responsive English and Arabic RTL styles. The existing Simulate confirmation shortcut opens onboarding. The separate link from `/confirm` opens `/confirm-email` and returns to login after confirmation. Resending invalidates the previous link. `/forgot-password` gives a generic acknowledgment. Only eligible local accounts can use the latest single-use `/reset-password` link. Reload clears preview accounts and links.
 
 Google preview supports cancellation, offline errors, account creation and password-verified linking to a confirmed account before the demo identity is claimed. Preview denial screens use `/#/login?status=locked` and `/#/login?status=suspended`. Approved accounts can return to selected protected workspace pages after login. Email delivery, timed expiry, Google OAuth, enforced lockout and session revocation require backend integration.
 
-Production build passed on the first run, including the Slice 3 footer fix. No unit or browser tests ran. Next is Slice 5 covering factory dashboard, profile, onboarding and verification.
+Production build passed on the first run, including the Slice 3 footer fix. No unit or browser tests ran.
 
 **Slice 3 implemented · 29 December 2026.** Guest browsing at `/#/offers` uses the existing Available-only projection before search, category, city and quantity filters. Pages show four offers. Add another available listing in the preview to exercise paging. Empty results link to registration and login. The existing `/#/system/rateLimited` fixture uses a five-second retry delay. Live HTTP Retry-After handling awaits backend integration.
 

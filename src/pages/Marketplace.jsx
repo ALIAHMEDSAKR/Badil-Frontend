@@ -183,13 +183,13 @@ export function OfferDetails({ offer, ...props }) {
   );
 }
 
-export function MyListings({ offers, ...props }) {
+export function MyListings({ offers, activeOnly, ...props }) {
   const { t } = useTranslation("marketplace");
   const [status, setStatus] = useState("");
   const mine = offers.filter(
     (o) => o.owner === props.actor && o.status !== "Closed",
   );
-  const rows = mine.filter((o) => !status || o.status === status);
+  const rows = mine.filter((o) => activeOnly ? isAvailable(o) : !status || o.status === status);
   return (
     <>
       <div className="listing-meta">
@@ -198,7 +198,12 @@ export function MyListings({ offers, ...props }) {
           {t("create")}
         </Link>
       </div>
-      <label>
+      {activeOnly ? (
+        <div className="buttons">
+          <span className="chip">{t("factory:offers")}</span>
+          <Link className="factory-link" to="/app/listings">{t("clearFilters")}</Link>
+        </div>
+      ) : <label>
         {t("status")}
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t("all")}</option>
@@ -208,7 +213,7 @@ export function MyListings({ offers, ...props }) {
             </option>
           ))}
         </select>
-      </label>
+      </label>}
       <div className="listing-grid">
         {rows.map((offer) => (
           <ListingCard key={offer.id} {...props} offer={offer} manage />

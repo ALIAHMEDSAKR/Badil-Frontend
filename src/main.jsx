@@ -10,7 +10,8 @@ import ListingForm from "./pages/ListingForm";
 import VerificationReview from "./pages/VerificationReview";
 import AdminInbox from "./pages/AdminInbox";
 import Requests from "./pages/Requests";
-import Profile from "./pages/Profile";
+import Dashboard from "./pages/Dashboard";
+import Profile, { Verification } from "./pages/Profile";
 import Chat from "./pages/Chat";
 import Proposal from "./pages/Proposal";
 import Register from "./pages/Register";
@@ -211,8 +212,10 @@ function App() {
   }
   const destination = workspace?.account ? loginDestination(workspace) : "/offers";
   const from = location.state?.from;
-  const returnAllowed = workspace?.account && approved &&
-    /^\/app\/(profile|listings|requests|chat|deals)$/.test(from);
+  const returnAllowed = workspace?.account && factory && (
+    ["/app", "/app/profile", "/app/verification"].includes(from) ||
+    (approved && /^\/app\/(listings|requests|chat|deals)$/.test(from))
+  );
   const signedIn = <Navigate to={returnAllowed ? from : destination} replace />;
   function addNotice(message, route) {
     setInbox((list) => [...list, { message, route }]);
@@ -363,6 +366,13 @@ function App() {
     deals,
     change: changeListing,
   };
+  const identity = workspace?.account?.username ?? t(personas[actor]);
+  const profileProps = {
+    workspace,
+    update: (changes) => updateWorkspace(actor, changes),
+    addNotice,
+  };
+  const view = params.get("view");
   const links =
     actor === "admin"
       ? [
@@ -387,7 +397,9 @@ function App() {
             : []),
           ...(factory
             ? [
+                ["/app", t("factory:dashboard")],
                 ["/app/profile", t("common:factoryProfile")],
+                ["/app/verification", t("auth:verification")],
                 ...(approved
                   ? [
                       ["/app/listings", t("marketplace:myListings")],
@@ -434,7 +446,7 @@ function App() {
       <Navigation
         links={links}
         actor={actor}
-        identity={workspace?.account?.username ?? t(personas[actor])}
+        identity={identity}
         factory={factory}
         logout={(replace) => {
           setActor("guest");
@@ -511,7 +523,7 @@ function App() {
             path="/app/listings"
             element={
               approved ? (
-                <MyListings {...listingProps} offers={offers} />
+                <MyListings {...listingProps} offers={offers} activeOnly={view === "active"} />
               ) : (
                 gated
               )
@@ -610,20 +622,26 @@ function App() {
             );
           })}
           <Route
+            path="/app"
+            element={factory ? (
+              <Dashboard
+                workspace={workspace}
+                identity={identity}
+                actor={actor}
+                offers={offers}
+                requests={requests}
+                rows={rows}
+                fmt={fmt}
+              />
+            ) : gated}
+          />
+          <Route
             path="/app/profile"
-            element={
-              !factory ? (
-                gated
-              ) : (
-                <Profile
-                  key={actor}
-                  workspace={workspace}
-                  update={(changes) => updateWorkspace(actor, changes)}
-                  addNotice={addNotice}
-                  info={info}
-                />
-              )
-            }
+            element={factory ? <Profile key={actor} {...profileProps} /> : gated}
+          />
+          <Route
+            path="/app/verification"
+            element={factory ? <Verification key={actor} {...profileProps} standalone /> : gated}
           />
           <Route
             path="/app/requests"
@@ -634,6 +652,7 @@ function App() {
                 <Requests
                   party={actor}
                   requests={requests}
+                  activeOnly={view === "active"}
                   setRequests={setRequests}
                   suspended={suspended}
                   fmt={fmt}
@@ -679,7 +698,7 @@ function App() {
               approved ? (
                 <>
                   <h1>{t("deals:myDeals")}</h1>
-                  <Deals rows={rows} {...tradeProps} />
+                  <Deals key={view} rows={rows} view={view} {...tradeProps} />
                 </>
               ) : (
                 gated

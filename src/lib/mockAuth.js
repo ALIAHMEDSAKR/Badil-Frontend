@@ -21,6 +21,6 @@ export function mockCredential(password) {
 
 export function loginDestination(workspace) {
   return workspace?.profile && workspace.verification === "approved"
-    ? "/offers"
+    ? "/app"
     : "/app/profile";
 }

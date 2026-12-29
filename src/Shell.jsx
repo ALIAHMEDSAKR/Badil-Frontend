@@ -96,7 +96,7 @@ export function Navigation({ links, actor, identity, factory, logout }) {
         url === "/#how" ? (
           <Link key={url} to={url} replace={drawer}>{title}</Link>
         ) : (
-          <NavLink key={url} to={url} replace={drawer}>{title}</NavLink>
+          <NavLink key={url} to={url} end={url === "/app"} replace={drawer}>{title}</NavLink>
         )
       )}
     </nav>

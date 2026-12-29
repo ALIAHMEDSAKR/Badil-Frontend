@@ -33,14 +33,15 @@ function group(deal) {
   if (hasOpenDeal(deal)) return "reserved";
   return deal.state === "Completed" ? "completed" : "cancelled";
 }
-export default function Deals({ rows, ...props }) {
+export default function Deals({ rows, view, ...props }) {
   const { t } = useTranslation();
-  const [filter, setFilter] = useState("all");
-  const shown = rows.filter(
-    ({ deal }) => filter === "all" || group(deal) === filter,
+  const [filter, setFilter] = useState(["open", "completed"].includes(view) ? view : "all");
+  const shown = rows.filter(({ deal }) =>
+    filter === "open" ? hasOpenDeal(deal) : filter === "all" || group(deal) === filter,
   );
   return (
     <>
+      {filter === "open" && <p className="chip">{t("factory:inProgress")}</p>}
       <div className="buttons">
         {["all", "active", "reserved", "completed", "cancelled"].map((key) => (
           <button

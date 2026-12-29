@@ -1,14 +1,19 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { units } from "../lib/market";
+import { isActiveRequest, units } from "../lib/market";
 export default function Requests({
   party,
   requests,
+  activeOnly,
   setRequests,
   suspended,
   fmt,
 }) {
   const { t } = useTranslation();
+  const showRequest = (request) => activeOnly
+    ? isActiveRequest(request, party)
+    : request.owner === party;
   return (
     <>
       <h1>{t("marketplace:materialRequests")}</h1>
@@ -43,9 +48,18 @@ export default function Requests({
         </label>
         <button>{t("marketplace:publishRequest")}</button>
       </form>
+      {activeOnly && (
+        <div className="buttons">
+          <span className="chip">{t("factory:requests")}</span>
+          <Link className="factory-link" to="/app/requests">{t("marketplace:clearFilters")}</Link>
+          {!requests.some(showRequest) && (
+            <p role="status">{t("factory:noRequests")}</p>
+          )}
+        </div>
+      )}
       {requests.map(
         (r, i) =>
-          r.owner === party && (
+          showRequest(r) && (
             <article key={i}>
               <h2>{r.title}</h2>
               <p>

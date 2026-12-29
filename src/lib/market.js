@@ -103,6 +103,10 @@ export function isAvailable(offer) {
   return offer?.status === "Available" && offer.remaining > 0 && !offer.locked;
 }
 
+export function isActiveRequest(request, actor) {
+  return request.owner === actor && !request.closed && !request.locked;
+}
+
 export function hasOpenDeal(deal) {
   return Boolean(
     deal && !["Cancelled", "Refunded", "Completed"].includes(deal.state),

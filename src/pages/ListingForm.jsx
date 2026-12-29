@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { photoTypes, usePhoto } from "../lib/usePhoto";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { categories, units } from "../lib/market";
@@ -6,41 +7,10 @@ import { categories, units } from "../lib/market";
 export default function ListingForm({ offer, city, save }) {
   const { t } = useTranslation("marketplace");
   const [total, setTotal] = useState(offer?.total ?? "");
-  const [photo, setPhoto] = useState(offer?.photoUrl ?? null);
-  const [reading, setReading] = useState(false);
-  const [invalid, setInvalid] = useState(false);
+  const { photo, reading, invalid, choosePhoto, removePhoto } = usePhoto(offer?.photoUrl);
   const used = offer
     ? Math.round((offer.total - offer.remaining) * 100) / 100
     : 0;
-  function choosePhoto(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    event.target.value = "";
-    setInvalid(false);
-    if (
-      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
-    ) {
-      setInvalid(true);
-      return;
-    }
-    setReading(true);
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      try {
-        if (reader.error) throw reader.error;
-        const image = new Image();
-        image.src = reader.result;
-        await image.decode();
-        setPhoto(reader.result);
-      } catch {
-        setInvalid(true);
-      } finally {
-        setReading(false);
-      }
-    };
-    reader.readAsDataURL(file);
-  }
   function submit(event) {
     event.preventDefault();
     if (reading || invalid) return;
@@ -163,7 +133,7 @@ export default function ListingForm({ offer, city, save }) {
           {t("photo")}
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept={photoTypes.join(",")}
             disabled={reading}
             onChange={choosePhoto}
           />
@@ -176,10 +146,7 @@ export default function ListingForm({ offer, city, save }) {
             type="button"
             className="outline-action"
             disabled={reading}
-            onClick={() => {
-              setPhoto(null);
-              setInvalid(false);
-            }}
+            onClick={removePhoto}
           >
             {t("removePhoto")}
           </button>
