@@ -139,6 +139,7 @@ export function Navigation({ links, actor, identity, factory, logout }) {
         <Modal id="account" title={t("account")} close={close}>
           <bdi>{identity}</bdi>
           {factory && <Link replace to="/app/profile">{t("factoryProfile")}</Link>}
+          {factory && <Link replace to="/app/settings">{t("settings:title")}</Link>}
           {exit}
         </Modal>
       )}

@@ -416,6 +416,115 @@ form {
 article .buttons {
   margin-block-start: 1rem;
 }
+.settings {
+  max-inline-size: 64rem;
+  margin-inline: auto;
+}
+.settings h2 {
+  margin: 0;
+  font: var(--headline-sm);
+}
+.settings-account {
+  display: flex;
+  align-items: center;
+  gap: var(--gutter-lg);
+  flex-wrap: wrap;
+}
+.settings-account > div {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+.settings-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter-md);
+  align-items: start;
+}
+.settings-controls > :is(form, article) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gutter-md);
+  max-inline-size: none;
+  margin: 0;
+}
+.settings :is(label, fieldset, input, select) {
+  min-inline-size: 0;
+}
+.settings label {
+  font: var(--label-lg);
+}
+.settings :is(p, small) {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}
+.settings [role="alert"] {
+  color: var(--error);
+}
+.settings [aria-invalid="true"] {
+  border-color: var(--error);
+}
+.settings [role="status"]:not(:empty) {
+  background: var(--success-container);
+  color: var(--on-success-container);
+  padding: 12px;
+  border-radius: var(--rounded);
+}
+.alert-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 52px;
+  gap: 16px;
+  border-block-start: 1px solid var(--outline-variant);
+  cursor: pointer;
+}
+.alert-choice input {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  flex: 0 0 48px;
+  min-block-size: 28px;
+  padding: 3px;
+  border-radius: var(--rounded-full);
+  background: var(--surface-container-highest);
+  cursor: pointer;
+}
+.alert-choice input::before {
+  content: "";
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  background: var(--on-surface-variant);
+}
+.alert-choice input:checked {
+  border-color: var(--secondary);
+  background: var(--secondary);
+}
+.alert-choice input:checked::before {
+  margin-inline-start: auto;
+  background: var(--on-secondary);
+}
+@media (forced-colors: active) {
+  .alert-choice input {
+    appearance: auto;
+  }
+  .alert-choice input::before {
+    display: none;
+  }
+}
+@media (width < 768px) {
+  .settings-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings :is(form, article) {
+    padding: 16px;
+  }
+  .settings-account {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
 .factory-page {
   min-inline-size: 0;
   overflow-wrap: anywhere;

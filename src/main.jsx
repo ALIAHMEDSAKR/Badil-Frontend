@@ -12,6 +12,7 @@ import AdminInbox from "./pages/AdminInbox";
 import Requests from "./pages/Requests";
 import Dashboard from "./pages/Dashboard";
 import Profile, { Verification } from "./pages/Profile";
+import Settings from "./pages/Settings";
 import Chat from "./pages/Chat";
 import Proposal from "./pages/Proposal";
 import Register from "./pages/Register";
@@ -210,10 +211,21 @@ function App() {
     setResetTicket(null);
     return true;
   }
+  function changePassword(current, password) {
+    if (!factory || !workspace.matchesPassword?.(current)) return false;
+    updateWorkspace(actor, { matchesPassword: mockCredential(password) });
+    if (resetTicket && accountId(resetTicket.email) === actor) setResetTicket(null);
+    return true;
+  }
+  function logout(replace = false) {
+    setActor("guest");
+    setFilters(defaultFilters);
+    nav("/login", { replace });
+  }
   const destination = workspace?.account ? loginDestination(workspace) : "/offers";
   const from = location.state?.from;
   const returnAllowed = workspace?.account && factory && (
-    ["/app", "/app/profile", "/app/verification"].includes(from) ||
+    ["/app", "/app/profile", "/app/verification", "/app/settings"].includes(from) ||
     (approved && /^\/app\/(listings|requests|chat|deals)$/.test(from))
   );
   const signedIn = <Navigate to={returnAllowed ? from : destination} replace />;
@@ -408,6 +420,7 @@ function App() {
                       ["/app/deals", t("common:deal")],
                     ]
                   : []),
+                ["/app/settings", t("settings:title")],
               ]
             : []),
         ];
@@ -448,11 +461,7 @@ function App() {
         actor={actor}
         identity={identity}
         factory={factory}
-        logout={(replace) => {
-          setActor("guest");
-          setFilters(defaultFilters);
-          nav("/login", { replace });
-        }}
+        logout={logout}
       />
       <div className="preview" hidden={location.pathname === "/"}>
         <label>
@@ -634,6 +643,19 @@ function App() {
                 fmt={fmt}
               />
             ) : gated}
+          />
+          <Route
+            path="/app/settings"
+            element={factory ? (
+              <Settings
+                key={actor}
+                workspace={workspace}
+                identity={identity}
+                changePassword={changePassword}
+                saveAlerts={(alerts) => updateWorkspace(actor, { alerts })}
+                logout={logout}
+              />
+            ) : actor === "admin" ? <SystemState title="forbidden" /> : gated}
           />
           <Route
             path="/app/profile"

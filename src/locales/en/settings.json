@@ -1,0 +1,18 @@
+{
+  "title": "Settings",
+  "language": "Display language",
+  "edit": "Edit factory profile",
+  "alerts": "Alert preferences",
+  "alertsHelp": "Match emails require both email and match alerts. In-app messages stay available. This preview sends no email.",
+  "EmailAlerts": "Email alerts",
+  "MatchAlerts": "Match alerts",
+  "MessageAlerts": "Message alerts",
+  "DealAlerts": "Deal alerts",
+  "save": "Save alert preferences",
+  "saved": "Preferences saved for this factory until reload.",
+  "current": "Current password",
+  "incorrect": "Current password is incorrect.",
+  "change": "Change password",
+  "google": "This account uses Google sign-in and has no local password.",
+  "persona": "This preview role has no password. Use a registered test account to change a password."
+}

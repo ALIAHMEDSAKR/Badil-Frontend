@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import NewPasswordFields from "./NewPasswordFields";
 
 export default function PasswordRecovery({ onRequest, onReset, ticket }) {
   const { t } = useTranslation("auth");
@@ -9,7 +10,7 @@ export default function PasswordRecovery({ onRequest, onReset, ticket }) {
     onRequest ? "forgot" : ticket ? "resetPassword" : "resetUnavailable",
   );
   const [link, setLink] = useState(null);
-  const [error, setError] = useState("");
+  const [mismatch, setMismatch] = useState(false);
 
   function request(event) {
     event.preventDefault();
@@ -22,7 +23,7 @@ export default function PasswordRecovery({ onRequest, onReset, ticket }) {
     const fields = new FormData(event.currentTarget);
     const password = fields.get("password");
     if (password !== fields.get("repeat")) {
-      setError("mismatch");
+      setMismatch(true);
       return;
     }
     setStep(onReset(ticket, password) ? "passwordChanged" : "resetUnavailable");
@@ -59,34 +60,11 @@ export default function PasswordRecovery({ onRequest, onReset, ticket }) {
         </article>
       )}
       {step === "resetPassword" && (
-        <form onSubmit={reset} onInput={() => setError("")}>
+        <form onSubmit={reset} onInput={() => setMismatch(false)}>
           <p>
             <bdi>{ticket.email}</bdi>
           </p>
-          <label>
-            {t("newPassword")}
-            <input
-              type="password"
-              name="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              aria-describedby="password-help"
-            />
-          </label>
-          <small id="password-help">{t("passwordHelp")}</small>
-          <label>
-            {t("repeatPassword")}
-            <input
-              type="password"
-              name="repeat"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "repeat-error" : undefined}
-              autoComplete="new-password"
-              required
-            />
-          </label>
-          {error && <p id="repeat-error" role="alert">{t(error)}</p>}
+          <NewPasswordFields mismatch={mismatch} />
           <button>{t("resetPassword")}</button>
         </form>
       )}

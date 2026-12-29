@@ -6,6 +6,7 @@ const namespaces = [
   "common",
   "landing",
   "auth",
+  "settings",
   "marketplace",
   "deals",
   "admin",
