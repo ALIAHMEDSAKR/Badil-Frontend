@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { isActiveRequest, units } from "../lib/market";
+import { categories, isActiveRequest, units } from "../lib/market";
 export default function Requests({
   party,
   requests,
@@ -23,7 +23,7 @@ export default function Requests({
           const request = Object.fromEntries(new FormData(e.currentTarget));
           setRequests((v) => [
             ...v,
-            { ...request, owner: party, closed: false, locked: false },
+            { ...request, id: crypto.randomUUID(), owner: party, closed: false, locked: false },
           ]);
           e.currentTarget.reset();
         }}
@@ -31,6 +31,16 @@ export default function Requests({
         <label>
           {t("marketplace:materialDescription")}
           <input name="title" required />
+        </label>
+        <label>
+          {t("marketplace:category")}
+          <select name="category" defaultValue="marketplace:other">
+            {categories.map((category) => (
+              <option key={category} value={"marketplace:" + category}>
+                {t("marketplace:" + category)}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           {t("marketplace:quantity")}

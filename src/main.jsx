@@ -50,6 +50,7 @@ import {
   initialOffers,
   guestOffers,
   isAvailable,
+  isActiveRequest,
   sample,
 } from "./lib/market";
 import { network, notify, subscribeNotices } from "./lib/platform";
@@ -225,37 +226,38 @@ function App() {
   const destination = workspace?.account ? loginDestination(workspace) : "/offers";
   const from = location.state?.from;
   const returnAllowed = workspace?.account && factory && (
-    ["/app", "/app/profile", "/app/verification", "/app/settings"].includes(from) ||
+    ["/app", "/app/profile", "/app/verification", "/app/settings", "/app/search"].includes(from) ||
     (approved && /^\/app\/(listings|requests|chat|deals)$/.test(from))
   );
   const signedIn = <Navigate to={returnAllowed ? from : destination} replace />;
   function addNotice(message, route) {
     setInbox((list) => [...list, { message, route }]);
   }
-  const offers = useMemo(
-    () =>
-      listings.map((row) => {
-        const profile = workspaces[row.owner].profile;
-        return {
-          ...row,
-          categoryKey: row.category,
-          cityKey:
-            profile?.city ||
-            (row.owner === "seller" ? sample.city : "marketplace:cairo"),
-          category: t(row.category),
-          title: row.customTitle ? row.title : t(row.title),
-          seller:
-            profile?.name || (row.owner === "seller" ? sample.seller : "Nile"),
-          city:
-            profile?.city ||
-            t(row.owner === "seller" ? sample.city : "marketplace:cairo"),
-          locked:
-            (suspended && row.owner === "seller") ||
-            (moderated && row.id === sample.id),
-        };
-      }),
-    [listings, workspaces, t, moderated, suspended],
-  );
+  const { offers, demand } = useMemo(() => {
+    function material(row) {
+      const profile = workspaces[row.owner].profile;
+      const cityKey = row.owner === "seller" ? sample.city : "marketplace:cairo";
+      return {
+        ...row,
+        categoryKey: row.category,
+        category: t(row.category),
+        cityKey: profile?.city || cityKey,
+        city: profile?.city || t(cityKey),
+        seller: profile?.name || (row.owner === "seller" ? sample.seller : "Nile"),
+      };
+    }
+    return {
+      offers: listings.map((row) => ({
+        ...material(row),
+        title: row.customTitle ? row.title : t(row.title),
+        locked: (suspended && row.owner === "seller") || (moderated && row.id === sample.id),
+      })),
+      demand: requests
+        .filter((row) => isActiveRequest(row) && !(suspended && row.owner === "seller"))
+        .map((row) => ({ ...material(row), remaining: Number(row.qty) }))
+        .reverse(),
+    };
+  }, [listings, requests, workspaces, t, moderated, suspended]);
 
   const actionRoute = useMatch("/app/:action/:id?");
   const editRoute = useMatch("/app/listings/:id/edit");
@@ -399,7 +401,7 @@ function App() {
           ["/admin/moderation", t("admin:moderation")],
         ]
       : [
-          ["/offers", t("common:marketplace")],
+          [factory ? "/app/search" : "/offers", t("common:marketplace")],
           ...(actor === "guest"
             ? [
                 ["/#how", t("landing:how")],
@@ -471,7 +473,9 @@ function App() {
             onChange={(e) => {
               setActor(e.target.value);
               setFilters(defaultFilters);
-              go(e.target.value === "admin" ? "/admin/inbox" : "/offers");
+              const next = e.target.value;
+              go(next === "admin" ? "/admin/inbox" : workspaces[next] && !(next === "seller" && suspended)
+                ? "/app/search" : "/offers");
             }}
           >
             {accounts.map(([id, item]) => (
@@ -506,23 +510,40 @@ function App() {
           />
           <Route
             path="/offers"
-            element={
+            element={factory ? (
+              <Navigate replace to={"/app/search" + location.search} />
+            ) : (
+              <Marketplace {...listingProps} offers={offers} filters={filters}
+                setFilters={setFilters} online={online} />
+            )}
+          />
+          <Route
+            path="/app/search"
+            element={factory ? (
               <Marketplace
+                key={actor}
                 {...listingProps}
                 offers={offers}
+                demand={demand}
                 filters={filters}
                 setFilters={setFilters}
                 saved={saved}
                 setSaved={setSaved}
                 online={online}
               />
-            }
+            ) : gated}
           />
           <Route
             path="/app/offers/:id"
             element={
               factory ? (
-                <OfferDetails {...listingProps} offer={selected} />
+                <OfferDetails
+                  {...listingProps}
+                  offer={selected}
+                  threads={Object.values(threads)}
+                  chatLink={chatLink}
+                  factoryName={factoryName}
+                />
               ) : (
                 gated
               )

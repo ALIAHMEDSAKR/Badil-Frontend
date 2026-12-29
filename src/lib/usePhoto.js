@@ -2,44 +2,54 @@ import { useState } from "react";
 
 export const photoTypes = ["image/png", "image/jpeg", "image/webp"];
 
+async function readPhoto(file) {
+  const src = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return src;
+}
+
 export function usePhoto(initial) {
-  const [photo, setPhoto] = useState(initial ?? null);
+  const [photos, setPhotos] = useState(() =>
+    Array.isArray(initial) ? initial : initial ? [initial] : [],
+  );
   const [reading, setReading] = useState(false);
   const [invalid, setInvalid] = useState(false);
 
-  function choosePhoto(event) {
-    const file = event.target.files[0];
-    if (!file) return;
+  async function choosePhoto(event) {
+    const files = Array.from(event.target.files);
+    if (!files.length || reading) return;
     event.target.value = "";
-    setInvalid(false);
-    if (
-      !photoTypes.includes(file.type) ||
-      file.size > 5 * 1024 * 1024
-    ) {
+    if (files.some((file) => !photoTypes.includes(file.type) || file.size > 5 * 1024 * 1024)) {
       setInvalid(true);
       return;
     }
+    setInvalid(false);
     setReading(true);
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      try {
-        if (reader.error) throw reader.error;
-        const image = new Image();
-        image.src = reader.result;
-        await image.decode();
-        setPhoto(reader.result);
-      } catch {
-        setInvalid(true);
-      } finally {
-        setReading(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const next = [];
+      for (const file of files) next.push(await readPhoto(file));
+      setPhotos(next);
+    } catch {
+      setInvalid(true);
+    } finally {
+      setReading(false);
+    }
   }
 
-  function removePhoto() {
-    setPhoto(null);
+  function removePhoto(index) {
+    setPhotos((previous) => previous.filter((_, i) => i !== index));
     setInvalid(false);
   }
-  return { photo, reading, invalid, choosePhoto, removePhoto };
+
+  return {
+    photos, photo: photos[0] ?? null, reading, invalid, choosePhoto, removePhoto,
+    clearError: () => setInvalid(false),
+  };
 }

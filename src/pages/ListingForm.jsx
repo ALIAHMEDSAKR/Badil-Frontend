@@ -7,7 +7,8 @@ import { categories, units } from "../lib/market";
 export default function ListingForm({ offer, city, save }) {
   const { t } = useTranslation("marketplace");
   const [total, setTotal] = useState(offer?.total ?? "");
-  const { photo, reading, invalid, choosePhoto, removePhoto } = usePhoto(offer?.photoUrl);
+  const { photos, photo, reading, invalid, choosePhoto, removePhoto, clearError } =
+    usePhoto(offer?.photos ?? offer?.photoUrl);
   const used = offer
     ? Math.round((offer.total - offer.remaining) * 100) / 100
     : 0;
@@ -25,6 +26,7 @@ export default function ListingForm({ offer, city, save }) {
       unit: used ? offer.unit : data.get("unit"),
       price: Number(data.get("price")),
       photoUrl: photo,
+      photos,
     });
   }
   return (
@@ -133,6 +135,7 @@ export default function ListingForm({ offer, city, save }) {
           {t("photo")}
           <input
             type="file"
+            multiple
             accept={photoTypes.join(",")}
             disabled={reading}
             onChange={choosePhoto}
@@ -140,15 +143,18 @@ export default function ListingForm({ offer, city, save }) {
         </label>
         {reading && <p role="status">{t("common:loading")}</p>}
         {invalid && <p role="alert">{t("photoError")}</p>}
-        {photo && <img src={photo} alt={t("preview")} />}
-        {(photo || invalid) && (
-          <button
-            type="button"
-            className="outline-action"
-            disabled={reading}
-            onClick={removePhoto}
-          >
-            {t("removePhoto")}
+        {photos.map((src, index) => (
+          <div key={index}>
+            <img src={src} alt={t("preview")} />
+            <button type="button" className="outline-action" disabled={reading}
+              onClick={() => removePhoto(index)}>
+              {t("removePhoto")}
+            </button>
+          </div>
+        ))}
+        {invalid && (
+          <button type="button" className="outline-action" onClick={clearError}>
+            {t("auth:cancel")}
           </button>
         )}
         <div className="buttons">

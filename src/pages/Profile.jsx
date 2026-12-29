@@ -195,7 +195,7 @@ export default function Profile(props) {
           {invalid && <p role="alert">{t("marketplace:photoError")}</p>}
           {photo && <img className="factory-logo" src={photo} alt={t("logoPreview")} />}
           {(photo || invalid) && (
-            <button type="button" className="outline-action" disabled={reading} onClick={removePhoto}>
+            <button type="button" className="outline-action" disabled={reading} onClick={() => removePhoto(0)}>
               {t("removeLogo")}
             </button>
           )}
