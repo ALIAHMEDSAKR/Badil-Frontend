@@ -11,7 +11,8 @@ import VerificationReview from "./pages/VerificationReview";
 import AdminInbox from "./pages/AdminInbox";
 import Requests from "./pages/Requests";
 import { SavedSearches, Matches } from "./pages/Matching";
-import { matchPublication } from "./lib/matching";
+import { matchPublication, markNotificationsRead } from "./lib/matching";
+import Notifications from "./pages/Notifications";
 import Dashboard from "./pages/Dashboard";
 import Profile, { Verification } from "./pages/Profile";
 import Settings from "./pages/Settings";
@@ -119,6 +120,8 @@ function App() {
   const [history, setHistory] = useState({ matches: [], notices: [] });
   const matches = history.matches.filter((item) => item.owner === actor);
   const notices = history.notices.filter((item) => item.owner === actor);
+  const notifications = [...matches, ...notices].sort((a, b) => b.notificationId - a.notificationId);
+  const unread = notifications.filter((item) => !item.read).length;
   const [moderated, setModerated] = useState(false),
     [suspended, setSuspended] = useState(false);
 
@@ -127,6 +130,11 @@ function App() {
   const location = useLocation();
   const factory = Boolean(workspace) && !(actor === "seller" && suspended);
   const approved = factory && workspace.verification === "approved";
+  function markRead(items) {
+    if (!factory) return;
+    const ids = new Set(items.map((item) => item.notificationId));
+    setHistory((current) => markNotificationsRead(current, actor, ids));
+  }
 
   useEffect(() => subscribeNotices(setNotice), []);
   useEffect(() => {
@@ -232,7 +240,7 @@ function App() {
   const from = location.state?.from;
   const returnAllowed = workspace?.account && factory && (
     ["/app", "/app/profile", "/app/verification", "/app/settings", "/app/search",
-      "/app/saved-searches", "/app/matches"].includes(from) ||
+      "/app/saved-searches", "/app/matches", "/app/notifications"].includes(from) ||
     (approved && /^\/app\/(listings|requests|chat|deals)$/.test(from))
   );
   const signedIn = <Navigate to={returnAllowed ? from : destination} replace />;
@@ -427,6 +435,7 @@ function App() {
                 ["/app/verification", t("auth:verification")],
                 ["/app/saved-searches", t("marketplace:savedSearches")],
                 ["/app/matches", t("marketplace:matches")],
+                ["/app/notifications", t("common:notifications")],
                 ...(approved
                   ? [
                       ["/app/listings", t("marketplace:myListings")],
@@ -472,6 +481,8 @@ function App() {
         {t("common:skipToContent")}
       </a>
       <Navigation
+        unread={unread}
+        fmt={fmt}
         links={links}
         actor={actor}
         identity={identity}
@@ -530,6 +541,10 @@ function App() {
                 setFilters={setFilters} online={online} />
             )}
           />
+          <Route path="/app/notifications" element={factory ? (
+            <Notifications key={actor} items={notifications} unread={unread} markRead={markRead}
+              requests={requestRows.filter((row) => row.owner === actor)} offers={offers} fmt={fmt} />
+          ) : gated} />
           <Route path="/app/saved-searches" element={factory ? (
             <SavedSearches key={actor} actor={actor} approved={approved} saved={saved}
               setSaved={setSaved} setFilters={setFilters} notices={notices} offers={offers} fmt={fmt} />

@@ -18,7 +18,7 @@ function AlertPreferences({ alerts, save }) {
 
   return (
     <form aria-labelledby="alerts-title" onSubmit={submit} onChange={() => setSaved(false)}>
-      <h2 id="alerts-title">{t("alerts")}</h2>
+      <h2 id="alerts-title" tabIndex={-1}>{t("alerts")}</h2>
       <p id="alerts-help">{t("alertsHelp")}</p>
       <fieldset aria-labelledby="alerts-title" aria-describedby="alerts-help">
         {alertKeys.map((key) => (

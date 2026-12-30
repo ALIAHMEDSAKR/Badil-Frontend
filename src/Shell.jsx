@@ -66,7 +66,7 @@ export function Modal({ id, title, close, children }) {
   );
 }
 
-export function Navigation({ links, actor, identity, factory, logout }) {
+export function Navigation({ links, actor, identity, factory, logout, unread, fmt }) {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -108,6 +108,16 @@ export function Navigation({ links, actor, identity, factory, logout }) {
         <Link to="/" className="brand">{t("brand")}</Link>
         {guest && <div className="desktop">{navigation}</div>}
         <div className="tools">
+          {factory && (
+            <NavLink className="inbox-bell" to="/app/notifications"
+              aria-label={t("notificationCount", { total: fmt(unread) })}>
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a3 3 0 0 0 4 0" />
+              </svg>
+              {unread > 0 && <span>{fmt(unread)}</span>}
+            </NavLink>
+          )}
           {language}
           <ThemeButton />
           {!guest && (

@@ -197,6 +197,46 @@ header nav, .rail, dialog {
 .tools .theme {
   font-size: 22px;
 }
+.inbox-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border-radius: var(--rounded);
+  color: var(--primary);
+}
+.inbox-bell:is(:hover, .active) {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.inbox-bell span {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  border-radius: 1rem;
+  min-inline-size: 1.25rem;
+  text-align: center;
+  padding-inline: 4px;
+  font-size: .8125rem;
+  line-height: 1.25rem;
+  color: var(--on-primary);
+  background: var(--primary);
+}
+.factory-inbox {
+  max-inline-size: 52rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.factory-inbox [data-unread="true"] {
+  border-inline-start: 4px solid var(--secondary);
+}
+.factory-inbox [role="status"], #alerts-title {
+  scroll-margin-block-start: calc(var(--bar) + 1rem);
+}
+.factory-inbox nav {
+  justify-content: center;
+}
 header nav a:last-child, .tools .menu {
   background: var(--primary);
   color: var(--on-primary);

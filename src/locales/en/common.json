@@ -1,4 +1,13 @@
 {
+  "notifications": "Notifications",
+  "notificationCount": "Notifications · {{total}} unread",
+  "notificationPage": "Page {{page}} of {{pages}}",
+  "markAllRead": "Mark all as read",
+  "markRead": "Mark as read",
+  "requestMatch": "New match for your request",
+  "searchHit": "New offer for your saved search",
+  "emptyInbox": "New request matches and saved search alerts will appear here.",
+  "emptyFilter": "No notifications with this status.",
   "account": "Account",
   "lightTheme": "Use light theme",
   "darkTheme": "Use dark theme",

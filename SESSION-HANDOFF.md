@@ -2,6 +2,12 @@
 
 ## UI planning checkpoint
 
+**Slice 11 implemented · 30 December 2026.** English and Arabic RTL. Factory bell and unread count open `/app/notifications`. The inbox combines request matches and saved-search alerts, newest first, five per page. Filter by read state, mark one or all across pages, or open an available offer to mark its notification read. Unavailable offers retain the alert without a link. Read state is factory-specific until reload. Admin inbox remains separate.
+
+Alert preferences link directly to the existing settings controls. In-app alerts remain independent of email preferences. Both email and match switches are required for match email eligibility. No external delivery.
+
+One production build passed. Added tests for recipient isolation, read state and safe offer links. No unit or browser tests ran. Next browser pass should verify paging, badge updates, stale links, keyboard focus and RTL. Next is Slice 12, offer and request chat.
+
 **Slice 10 implemented · 30 December 2026.** English and Arabic RTL. `/app/saved-searches` supports replay, keyword/category edits, activation and confirmed removal. Save from marketplace filters. Demand and city/quantity-only searches support replay only. Active supply searches use specified keywords and category for in-app alerts. All keyword terms must occur in the offer title or description.
 
 `/app/matches` groups publication-time matches by request and shows current availability, stale results and links. New offers alone trigger matching. Both paths exclude the seller and deduplicate independently. Distances use factory pins at publication, with unavailable distance when either pin is missing. Preview data lasts until reload. Email eligibility uses both switches, with no external delivery.
