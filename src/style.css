@@ -1177,6 +1177,103 @@ summary {
   border: 1px solid var(--outline);
 }
 
+.chat-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.chat-index, .chat-panel, .chat-empty {
+  min-inline-size: 0;
+  background: var(--card);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded-md);
+}
+.chat-index {
+  padding: .5rem;
+}
+.chat-index > a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .25rem;
+  padding: .875rem;
+  border-radius: var(--rounded);
+  color: var(--on-surface);
+  text-decoration: none;
+}
+.chat-index > a:hover, .chat-index > a[aria-current], .chat-index > a[data-previous="true"] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.chat-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-inline-size: 0;
+}
+.chat-panel, .chat-empty {
+  padding: clamp(.75rem, 2vw, 1.5rem);
+}
+.chat-empty {
+  margin: 0;
+  min-block-size: 48dvh;
+  display: grid;
+  place-items: center;
+}
+.chat-compose {
+  max-inline-size: none;
+  position: sticky;
+  inset-block-end: 0;
+  margin: 0;
+  padding: .75rem 0 max(.75rem, env(safe-area-inset-bottom));
+  border: 0;
+  border-block-start: 1px solid var(--outline-variant);
+  border-radius: 0;
+}
+.chat-compose > div {
+  display: flex;
+  align-items: end;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.chat-compose textarea {
+  min-inline-size: 0;
+  min-block-size: 3.5rem;
+  max-block-size: 25dvh;
+  flex: 1 1 10rem;
+  font-size: 1rem;
+}
+.chat-panel .messages {
+  block-size: clamp(12rem, 42dvh, 36rem);
+  overflow-y: auto;
+  padding: .5rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.chat-panel .messages .mine {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+@media (width >= 1280px) {
+  .chat-layout {
+    grid-template-columns: minmax(16rem, 30%) minmax(0, 1fr);
+  }
+  .chat-index {
+    position: sticky;
+    inset-block-start: calc(var(--bar) + 1rem);
+    max-block-size: calc(100dvh - var(--bar) - 2rem);
+    overflow-y: auto;
+  }
+  .chat-panel .chat-back {
+    display: none;
+  }
+}
+@media (width < 1280px) {
+  .chat-layout[data-selected="true"] .chat-index, .chat-empty {
+    display: none;
+  }
+}
 .messages {
   display: grid;
   gap: 1rem;

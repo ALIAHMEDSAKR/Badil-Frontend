@@ -215,7 +215,7 @@ export function OfferDetails({ offer, threads, chatLink, factoryName, ...props }
   const visible = offer && (owned || isAvailable(offer));
   const backToListings = owned && state?.search === undefined;
   const conversations = props.approved && offer ? threads.filter((thread) =>
-    thread.offerId === offer.id && thread.shared && (owned || thread.buyer === props.actor)
+    thread.kind === "offer" && thread.listingId === offer.id && thread.shared && (owned || thread.buyer === props.actor)
   ) : [];
   const hasHistory = props.approved && offer && props.deals.some((deal) =>
     deal.offerId === offer.id && (owned || deal.buyer === props.actor)

@@ -17,6 +17,7 @@ import Dashboard from "./pages/Dashboard";
 import Profile, { Verification } from "./pages/Profile";
 import Settings from "./pages/Settings";
 import Chat from "./pages/Chat";
+import { canReadThread, changeThread, chatLink, unreadMessages } from "./lib/chat";
 import Proposal from "./pages/Proposal";
 import Register from "./pages/Register";
 import Confirmation from "./pages/Confirmation";
@@ -283,39 +284,27 @@ function App() {
   const selected = offers.find((row) => row.id === selectedId);
   const canTrade =
     approved && isAvailable(selected) && selected.owner !== actor;
-  const buyer =
-    actionRoute?.params.action === "chat"
-      ? (new URLSearchParams(location.search).get("buyer") ?? actor)
-      : actor;
-  const threadId = JSON.stringify([selectedId, buyer]);
+  const chatting = actionRoute?.params.action === "chat";
+  const buyer = chatting ? params.get("buyer") ?? actor : actor;
+  const kind = chatting ? params.get("type") ?? "offer" : "offer";
+  const requestChat = kind === "request";
+  const listing = requestChat ? requestRows.find((row) => row.id === selectedId) : selected;
+  const threadId = JSON.stringify([kind, selectedId, buyer]);
   const thread = threads[threadId];
-  const participant =
-    approved &&
-    selected &&
-    (actor === buyer || actor === selected.owner) &&
-    buyer !== selected.owner;
-  const chatAllowed =
-    participant &&
-    (thread?.shared || (buyer === actor && (thread || canTrade)));
+  const listingOpen = listing && (requestChat ? isActiveRequest(listing) : isAvailable(listing));
+  const chatAllowed = approved && (requestChat || kind === "offer") &&
+    params.getAll("buyer").length <= 1 && params.getAll("type").length <= 1 &&
+    (thread ? canReadThread(thread, listing, actor) : listingOpen && actor === buyer && buyer !== listing.owner);
+  const conversations = approved ? Object.values(threads).flatMap((row) => {
+    const material = (row.kind === "request" ? requestRows : offers).find((item) => item.id === row.listingId);
+    return canReadThread(row, material, actor)
+      ? [{ ...row, listing: material, unread: unreadMessages(row, actor).length }] : [];
+  }) : [];
+  const unreadChats = conversations.reduce((total, row) => total + row.unread, 0);
   function factoryName(id) {
     return (
       workspaces[id].profile?.name || (id === "seller" ? sample.seller : "Nile")
     );
-  }
-  function chatLink(id, buyer) {
-    return "/app/chat/" + id + "?" + new URLSearchParams({ buyer });
-  }
-  function updateThread(patch) {
-    setThreads((prev) => ({
-      ...prev,
-      [threadId]: {
-        buyer,
-        offerId: selectedId,
-        messages: [],
-        ...prev[threadId],
-        ...patch,
-      },
-    }));
   }
   const rows = deals.flatMap((deal) => {
     const offer = offers.find((row) => row.id === deal.offerId);
@@ -339,10 +328,21 @@ function App() {
         ]
       : [];
   });
-  const current = rows.find(
+  const current = !requestChat && rows.find(
     ({ deal }) =>
       deal.offerId === selectedId && deal.buyer === buyer && hasOpenDeal(deal),
   );
+  const writable = chatAllowed && !listing.locked && (listingOpen || !!current) &&
+    !(suspended && buyer === "seller");
+  function updateThread(action) {
+    if (action.type === "share") {
+      if (!canTrade || requestChat) return;
+    } else if (action.type === "read" ? !chatAllowed : !writable) return;
+    setThreads((prev) => {
+      const row = prev[threadId] ?? { kind, listingId: selectedId, buyer, messages: [] };
+      return { ...prev, [threadId]: changeThread(row, actor, action) };
+    });
+  }
   const tradeProps = {
     online,
     money,
@@ -440,7 +440,8 @@ function App() {
                   ? [
                       ["/app/listings", t("marketplace:myListings")],
                       ["/app/requests", t("common:materialRequests")],
-                      ["/app/chat", t("deals:chats")],
+                      ["/app/chat", <>{t("deals:chats")}{unreadChats > 0 &&
+                        <span className="chip" aria-hidden="true">{fmt(unreadChats)}</span>}</>],
                       ["/app/deals", t("common:deal")],
                     ]
                   : []),
@@ -576,7 +577,7 @@ function App() {
                 <OfferDetails
                   {...listingProps}
                   offer={selected}
-                  threads={Object.values(threads)}
+                  threads={conversations}
                   chatLink={chatLink}
                   factoryName={factoryName}
                 />
@@ -728,6 +729,7 @@ function App() {
               element={approved || (factory && suffix === "/:id") ? (
                 <Requests key={actor + location.pathname} actor={actor} city={city}
                   requests={requestRows} offers={offers} matches={matches} setRequests={setRequests}
+                  conversations={conversations} factoryName={factoryName}
                   mode={suffix} approved={approved} fmt={fmt} />
               ) : gated}
             />
@@ -741,7 +743,7 @@ function App() {
                   offer={selected}
                   online={online}
                   setDeal={(proposal) => {
-                    updateThread({ shared: true });
+                    updateThread({ type: "share" });
                     setDeals((all) => [
                       {
                         ...proposal,
@@ -778,40 +780,15 @@ function App() {
             }
           />
           <Route
-            path="/app/chat"
+            path="/app/chat/:id?"
             element={
-              approved ? (
+              approved && (!actionRoute?.params.id || chatAllowed) ? (
                 <Chat
-                  threads={Object.values(threads)}
-                  offers={offers}
-                  actor={actor}
-                  factoryName={factoryName}
-                  chatLink={chatLink}
-                />
-              ) : (
-                gated
-              )
-            }
-          />
-          <Route
-            path="/app/chat/:id"
-            element={
-              chatAllowed ? (
-                <Chat
-                  key={threadId}
-                  actor={actor}
-                  buyer={buyer}
-                  factoryName={factoryName}
-                  online={online}
-                  offer={selected}
-                  thread={thread}
+                  key={actor}
+                  {...{ actor, buyer, factoryName, online, kind, thread, threadId, writable, fmt, conversations }}
+                  listing={actionRoute?.params.id ? listing : null}
                   update={updateThread}
-                  canPropose={canTrade && !current}
-                  writable={
-                    !selected.locked &&
-                    (isAvailable(selected) || !!current) &&
-                    !(suspended && buyer === "seller")
-                  }
+                  canPropose={!requestChat && canTrade && !current}
                 >
                   {current && (
                     <DealCard {...current} {...tradeProps} chat={null} />

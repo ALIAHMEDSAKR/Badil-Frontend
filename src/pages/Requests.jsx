@@ -2,6 +2,7 @@
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Modal, SystemState } from "../Shell";
+import { chatLink } from "../lib/chat";
 import { categories, compatibleOffer, isActiveRequest, units, updateRequest } from "../lib/market";
 
 const base = "/app/requests";
@@ -74,7 +75,7 @@ function RequestCard({ row, fmt, detail, children }) {
   );
 }
 
-export default function Requests({ mode, actor, approved, requests, setRequests, city, offers, matches, fmt }) {
+export default function Requests({ mode, actor, approved, requests, setRequests, city, offers, matches, fmt, conversations, factoryName }) {
   const { t } = useTranslation("marketplace");
   const { id } = useParams();
   const navigate = useNavigate();
@@ -136,6 +137,15 @@ export default function Requests({ mode, actor, approved, requests, setRequests,
         {t(backToList ? "myRequests" : "common:marketplace")}
       </Link>
       <RequestCard row={row} fmt={fmt} detail>
+        {approved && !mine && (
+          <Link className="cta" to={chatLink(id, actor, "request")}>{t("listingChat")}</Link>
+        )}
+        {mine && conversations.filter((item) => item.kind === "request" && item.listingId === id)
+          .map(({ buyer }) => (
+            <Link key={buyer} className="factory-link" to={chatLink(id, buyer, "request")}>
+              {t("listingChat")} · <bdi>{factoryName(buyer)}</bdi>
+            </Link>
+          ))}
         {mine && matches.some((match) => match.requestId === id) && (
           <Link className="factory-link" to="/app/matches">{t("matches")}</Link>
         )}

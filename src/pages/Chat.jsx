@@ -1,135 +1,138 @@
-import { Link } from "react-router-dom";
+﻿import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { chatLink, unreadMessages } from "../lib/chat";
+import { isActiveRequest, isAvailable } from "../lib/market";
 
-export default function Chat({
-  threads,
-  offers,
-  actor,
-  factoryName,
-  chatLink,
-  buyer,
-  online,
-  offer,
-  thread,
-  update,
-  canPropose,
-  writable,
-  children,
-}) {
-  const { t, i18n } = useTranslation();
-  if (threads) {
-    const visible = threads.filter(
-      (row) =>
-        row.buyer === actor ||
-        (row.shared &&
-          offers.some((o) => o.id === row.offerId && o.owner === actor)),
-    );
-    return (
-      <>
-        <h1>{t("deals:chats")}</h1>
-        {!visible.length && <p role="status">{t("deals:noChats")}</p>}
-        {visible.map((row) => {
-          const listing = offers.find((o) => o.id === row.offerId);
-          const url = chatLink(listing.id, row.buyer);
-          return (
-            <article key={url}>
-              <h2>
-                <Link to={url}>
-                  {listing.title} ·{" "}
-                  <bdi>
-                    {actor === row.buyer
-                      ? listing.seller
-                      : factoryName(row.buyer)}
-                  </bdi>
-                </Link>
-              </h2>
-              <p dir="auto">
-                {row.drafts?.[actor]?.draft ||
-                  row.messages.at(-1)?.body ||
-                  t("deals:noMessagesYet")}
-              </p>
-            </article>
-          );
-        })}
-      </>
-    );
-  }
+const pageSize = 20;
+
+function Conversation({ actor, buyer, listing, kind, thread, factoryName, online,
+  update, writable, canPropose, children, date, fmt }) {
+  const { t } = useTranslation("deals");
+  const [limit, setLimit] = useState(pageSize);
+  const log = useRef(null);
+  const previousHeight = useRef(0);
   const messages = thread?.messages ?? [];
+  const visible = messages.slice(-limit);
+  const lastId = messages.at(-1)?.id;
   const { draft = "", failed = false } = thread?.drafts?.[actor] ?? {};
-  function draftsForActor(value) {
-    return { ...thread?.drafts, [actor]: value };
-  }
-  function send(e) {
-    e.preventDefault();
-    if (!draft.trim() || !writable) return;
-    if (!online) {
-      update({ drafts: draftsForActor({ draft, failed: true }) });
-      return;
+  const request = kind === "request";
+  const peer = actor === buyer ? listing.owner : buyer;
+  const detail = request ? "/app/requests/" : "/app/offers/";
+  const showListing = actor === listing.owner || (request ? isActiveRequest(listing) : isAvailable(listing));
+
+  useLayoutEffect(() => {
+    const box = log.current;
+    box.scrollTop = box.scrollHeight - previousHeight.current;
+    previousHeight.current = 0;
+  }, [lastId, limit]);
+
+  useEffect(() => {
+    const unread = unreadMessages({ messages: visible }, actor);
+    if (unread.length) update({ type: "read", ids: new Set(unread.map((item) => item.id)) });
+  }, [visible, actor, update]);
+
+  function send(event) {
+    event.preventDefault();
+    if (writable && draft.trim()) {
+      update({ type: "send", text: draft, id: crypto.randomUUID(), time: Date.now(), online });
     }
-    update({
-      shared: true,
-      drafts: draftsForActor({}),
-      messages: [
-        ...messages,
-        { sender: actor, body: draft.trim(), time: Date.now() },
-      ],
-    });
   }
+
   return (
-    <>
-      <Link to="/app/chat">{t("deals:chats")}</Link>
-      <h1>
-        {t("deals:listingChat")} · {offer.title}
-      </h1>
+    <section className="chat-panel">
+      <div className="listing-meta">
+        <Link className="factory-link chat-back" to="/app/chat" state={{ selected: chatLink(listing.id, buyer, kind) }}>
+          {t("backChats")}
+        </Link>
+        <span className="chip">{t(request ? "requestLabel" : "offerLabel")}</span>
+        <strong><bdi>{factoryName(peer)}</bdi></strong>
+      </div>
+      <h2>{showListing ? (
+        <Link className="factory-link" to={detail + listing.id}><bdi>{listing.title}</bdi></Link>
+      ) : <bdi>{listing.title}</bdi>}</h2>
       <div className="buttons">
-        <strong>
-          <bdi>{actor === buyer ? offer.seller : factoryName(buyer)}</bdi>
-        </strong>
-        {canPropose && (
-          <Link to={"/app/propose/" + offer.id}>{t("deals:proposeDeal")}</Link>
-        )}
-        <Link to="/app/deals">{t("deals:myDeals")}</Link>
+        <span>{fmt(listing.remaining)} {t("marketplace:" + listing.unit)} · <bdi>{listing.city}</bdi></span>
+        {canPropose && <Link className="cta" to={"/app/propose/" + listing.id}>{t("proposeDeal")}</Link>}
+        <Link className="factory-link" to="/app/deals">{t("myDeals")}</Link>
       </div>
       {children}
-      <article>
-        <div role="log" className="messages">
-          {!messages.length && <p>{t("deals:noMessagesYet")}</p>}
-          {messages.map(({ body, sender, time }, i) => (
-            <div key={i} className={sender === actor ? "mine" : ""}>
-              <small>
-                <bdi>{factoryName(sender)}</bdi> ·{" "}
-                {new Intl.DateTimeFormat(i18n.language, {
-                  timeZone: "Africa/Cairo",
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }).format(time)}
-              </small>
-              <p dir="auto">{body}</p>
-            </div>
-          ))}
+      {visible.length < messages.length && (
+        <button className="outline-action" onClick={() => {
+          previousHeight.current = log.current.scrollHeight - log.current.scrollTop;
+          setLimit(limit + pageSize);
+        }}>{t("earlierMessages")}</button>
+      )}
+      <div ref={log} className="messages" role="log" tabIndex={0} aria-label={t("listingChat")}>
+        {!messages.length && <p>{t("noMessagesYet")}</p>}
+        {visible.map(({ id, sender, time, body, read }) => (
+          <div key={id} className={sender === actor ? "mine" : ""}>
+            <small>
+              <bdi>{factoryName(sender)}</bdi> · <time dateTime={new Date(time).toISOString()}>{date.format(time)}</time>
+            </small>
+            <p dir="auto">{body}</p>
+            {sender === actor && <small>{t(read ? "common:read" : "sent")}</small>}
+          </div>
+        ))}
+      </div>
+      <form className="chat-compose" onSubmit={send}>
+        <label htmlFor="chat-message">{t("yourMessage")}</label>
+        {!writable && <p id="chat-reason" role="status">{t("readOnlyReason")}</p>}
+        {failed && <p id="chat-error" role="alert">{t("errors:sendFailedYourDraftIsPreserved")}</p>}
+        <div>
+          <textarea id="chat-message" dir="auto" rows={2} disabled={!writable}
+            aria-describedby={[!writable && "chat-reason", failed && "chat-error"].filter(Boolean).join(" ") || undefined}
+            value={draft} onChange={(event) => update({ type: "draft", text: event.target.value })} />
+          <button disabled={!writable || !draft.trim()}>{t(failed ? "retry" : "send")}</button>
         </div>
-        <form onSubmit={send}>
-          <label>
-            {t("deals:yourMessage")}
-            <textarea
-              dir="auto"
-              rows={2}
-              disabled={!writable}
-              value={draft}
-              onChange={(e) =>
-                update({ drafts: draftsForActor({ draft: e.target.value }) })
-              }
-            />
-          </label>
-          {!writable && <p role="status">{t("deals:readOnly")}</p>}
-          {failed && (
-            <p role="alert">{t("errors:sendFailedYourDraftIsPreserved")}</p>
-          )}
-          <button disabled={!writable || !draft.trim()}>
-            {t(failed ? "deals:retry" : "deals:send")}
-          </button>
-        </form>
-      </article>
-    </>
+      </form>
+    </section>
+  );
+}
+
+export default function Chat(props) {
+  const { actor, buyer, conversations, listing, kind, factoryName, threadId, fmt } = props;
+  const { t, i18n } = useTranslation("deals");
+  const { state } = useLocation();
+  const [limit, setLimit] = useState(pageSize);
+  const date = new Intl.DateTimeFormat(i18n.language, {
+    timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short",
+  });
+  const rows = [...conversations].sort((a, b) =>
+    (b.messages.at(-1)?.time ?? 0) - (a.messages.at(-1)?.time ?? 0));
+  return (
+    <section className="chat">
+      <h1>{t("chats")}</h1>
+      <div className="chat-layout" data-selected={Boolean(listing)}>
+        <section className="chat-index" aria-label={t("chats")}>
+          {!rows.length && <p role="status">{t("noChats")}</p>}
+          {rows.slice(0, limit).map((row) => {
+            const url = chatLink(row.listingId, row.buyer, row.kind);
+            const selected = listing?.id === row.listingId && kind === row.kind && buyer === row.buyer;
+            const peer = actor === row.buyer ? row.listing.owner : row.buyer;
+            const last = row.messages.at(-1);
+            const draft = row.drafts?.[actor]?.draft;
+            return (
+              <Link key={url} to={url} aria-current={selected ? "page" : undefined}
+                data-previous={!listing && state?.selected === url}>
+                <span className="listing-meta">
+                  <strong><bdi>{factoryName(peer)}</bdi></strong>
+                  {row.unread > 0 && <span className="chip">{t("common:unread")} · {fmt(row.unread)}</span>}
+                </span>
+                <span>{t(row.kind === "request" ? "requestLabel" : "offerLabel")} · <bdi>{row.listing.title}</bdi></span>
+                {!selected && <span className="chat-preview">{draft ? <>{t("draft")} · <bdi>{draft}</bdi></> :
+                  <bdi>{last?.body ?? t("noMessagesYet")}</bdi>}</span>}
+                {last && <small>{date.format(last.time)}</small>}
+              </Link>
+            );
+          })}
+          {limit < rows.length && <button className="outline-action" onClick={() => setLimit(limit + pageSize)}>
+            {t("moreChats")}
+          </button>}
+        </section>
+        {listing ? <Conversation key={threadId} {...props} date={date} /> :
+          <p className="chat-empty">{t(rows.length ? "chooseChat" : "noMessagesYet")}</p>}
+      </div>
+    </section>
   );
 }

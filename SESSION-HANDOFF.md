@@ -2,6 +2,12 @@
 
 ## UI planning checkpoint
 
+**Slice 12 implemented · 30 December 2026.** English and Arabic RTL. Chat splits at 1280px. Smaller screens use a single pane with Back and selection highlighting. Offer chat keeps buyer URLs, proposals and active deal controls. Request chat adds `type=request` and never creates proposals. Thread identity includes listing type, listing ID and initiating factory. Only participants see shared history. Drafts stay private across navigation and persona changes.
+
+Threads and messages load in groups of 20. Opening a conversation marks loaded incoming messages read. Offline failure retains the draft for explicit retry. State remains local until reload. No REST polling or durable delivery.
+
+Production build passed once. Added tests for isolation, receipts, duplicate IDs and retry. No unit or browser tests ran. Next browser pass should check both languages, mobile keyboard clearance, older messages, read-only listings, persona switches and deal actions. Next is Slice 13, proposals, counters, reservation and My Deals.
+
 **Slice 11 implemented · 30 December 2026.** English and Arabic RTL. Factory bell and unread count open `/app/notifications`. The inbox combines request matches and saved-search alerts, newest first, five per page. Filter by read state, mark one or all across pages, or open an available offer to mark its notification read. Unavailable offers retain the alert without a link. Read state is factory-specific until reload. Admin inbox remains separate.
 
 Alert preferences link directly to the existing settings controls. In-app alerts remain independent of email preferences. Both email and match switches are required for match email eligibility. No external delivery.
