@@ -71,7 +71,7 @@ export const initialOffers = [
     min: 10,
     unit: "Piece",
     price: 60,
-    status: "Paused",
+    status: "Closed",
   },
   {
     id: "copper",
@@ -116,8 +116,7 @@ export function hasOpenDeal(deal) {
 export function canManage(offer, actor, deals) {
   return (
     offer?.owner === actor &&
-    !offer.locked &&
-    (isAvailable(offer) || offer.status === "Paused") &&
+    isAvailable(offer) &&
     ![]
       .concat(deals)
       .some((deal) => deal?.offerId === offer.id && hasOpenDeal(deal))

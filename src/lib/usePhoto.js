@@ -1,3 +1,4 @@
+import { photoLimitMB } from "./settings";
 import { useState } from "react";
 
 export const photoTypes = ["image/png", "image/jpeg", "image/webp"];
@@ -26,7 +27,7 @@ export function usePhoto(initial) {
     const files = Array.from(event.target.files);
     if (!files.length || reading) return;
     event.target.value = "";
-    if (files.some((file) => !photoTypes.includes(file.type) || file.size > 5 * 1024 * 1024)) {
+    if (files.some((file) => !photoTypes.includes(file.type) || file.size > photoLimitMB * 1024 * 1024)) {
       setInvalid(true);
       return;
     }

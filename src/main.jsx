@@ -349,7 +349,8 @@ function App() {
     const row = offers.find((item) => item.id === id);
     if (!approved || !canManage(row, actor, deals)) return;
     updateListing(id, changes);
-    if (changes.status === "Closed") go("/app/listings");
+    if (changes.status === "Closed") nav("/app/listings", { state: { notice: "offerClosed" } });
+    return true;
   }
   function saveListing(fields) {
     if (!approved) return;
@@ -359,7 +360,7 @@ function App() {
       delete data.customTitle;
     }
     if (editRoute) {
-      changeListing(selectedId, data);
+      if (!changeListing(selectedId, data)) return;
     } else {
       const listing = {
         ...data,
@@ -369,7 +370,7 @@ function App() {
       };
       setListings((rows) => [listing, ...rows]);
     }
-    go("/app/listings");
+    nav("/app/listings", { state: { notice: editRoute ? "offerSaved" : "offerPublished" } });
   }
   const listingProps = {
     actor,
@@ -553,7 +554,7 @@ function App() {
             path="/app/listings"
             element={
               approved ? (
-                <MyListings {...listingProps} offers={offers} activeOnly={view === "active"} />
+                <MyListings key={view} {...listingProps} offers={offers} activeOnly={view === "active"} />
               ) : (
                 gated
               )
@@ -562,7 +563,7 @@ function App() {
           <Route
             path="/app/listings/new"
             element={
-              approved ? <ListingForm city={city} save={saveListing} /> : gated
+              approved ? <ListingForm fmt={fmt} city={city} save={saveListing} /> : gated
             }
           />
           <Route
@@ -570,6 +571,7 @@ function App() {
             element={
               approved && canManage(selected, actor, deals) ? (
                 <ListingForm
+                  fmt={fmt}
                   key={selectedId}
                   offer={selected}
                   city={city}

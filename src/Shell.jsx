@@ -33,7 +33,7 @@ function ThemeButton() {
   );
 }
 
-function Modal({ id, title, close, children }) {
+export function Modal({ id, title, close, children }) {
   const { t } = useTranslation();
   const ref = useRef(null);
   useLayoutEffect(() => {

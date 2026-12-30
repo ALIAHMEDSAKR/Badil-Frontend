@@ -2,11 +2,13 @@
 
 ## UI planning checkpoint
 
+**Slice 8 implemented · 30 December 2026.** My offers includes status filters, paging, remaining and total quantities, and read-only Reserved, Sold and Closed history. Create and edit share grouped fields and photo previews. Confirmed Close replaces Pause, Resume and Delete. English and Arabic RTL supported. Preview writes remain local. Production build passed once. No unit or browser tests ran. Verify both languages, photo removal, close confirmation and history during the next browser pass. Next is Slice 9, requests list, editor and detail.
+
 **Slice 7 implemented · 29 December 2026.** Signed-in factories use `/app/search`. Existing `/offers` links redirect there for factories and keep guest browsing on the public projection. Available supply and open demand share keyword, category, factory city, compatible quantity, sorting, reset and paging controls. Request creation defaults to Other. Approved factories can save and restore filter combinations in their local workspace until reload.
 
 Offer detail keeps owner and visitor guards, shows moderation restrictions and links to authorized history. Select multiple local photos to use the keyboard gallery. Only the cover photo enters the guest projection. English and Arabic RTL included.
 
-One production build passed. No unit or browser tests ran. Verify supply and demand filters, paging, keyboard gallery navigation in both directions, unavailable offers and history access during the next browser pass. Next is Slice 8, My offers and create, edit and close forms.
+One production build passed. No unit or browser tests ran. Verify supply and demand filters, paging, keyboard gallery navigation in both directions, unavailable offers and history access during the next browser pass.
 
 **Slice 6 implemented · 29 December 2026.** Factory accounts can open `/app/settings` from navigation or the account dialog. The page shows account details, a profile edit link, display language and sign-out. Password accounts must provide their current password and confirm a new password of at least eight characters. Changing it invalidates that account’s outstanding preview reset link. Google-only accounts and preview roles have no local password. Guests and administrators cannot access factory settings.
 
@@ -56,7 +58,7 @@ Submit the commercial register number, tax ID and document for review. Switch to
 
 Select Approved buyer or Approved seller to search by material, city, category or seller, combine filters with compatible quantity ranges, sort by title, recency or unit price, and open listing details. Guests see public fields only. Pending factories can inspect pricing and seller identity. Approved factories can propose deals and start listing chats on other factories’ offers.
 
-Open My listings to publish, edit, pause, resume or delete offers. Factory profiles supply cities. The local preview accepts optional JPEG, PNG or WebP photos up to 5 MB each. Deletion requires confirmation and records Closed. Reserved and completed listings are read-only. Any open deal blocks listing changes.
+Open My offers to publish, edit or close offers. Factory profiles supply cities. Optional JPEG, PNG or WebP photos use the shared 5 MB per-file limit in src/lib/settings.js. Any open deal, including Proposed, blocks changes. Closed offers stay visible to their owner.
 
 ## Chat and deals
 

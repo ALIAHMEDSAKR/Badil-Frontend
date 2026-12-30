@@ -39,12 +39,12 @@ test("factory filters, sorting, detail privacy and pending account guards", asyn
   await expect(page.locator(".listing-price")).toHaveCount(0);
 });
 
-test("owner validates, previews, publishes, edits, pauses, resumes and deletes a listing", async ({
+test("owner validates, previews, publishes, edits and closes an offer", async ({
   page,
 }) => {
   await openMarketplace(page, "seller");
   const persona = page.getByLabel("Local preview");
-  await page.getByRole("link", { name: "My listings" }).click();
+  await page.getByRole("link", { name: "My offers" }).click();
   await expect(
     page.getByText("Reserved", { exact: true }).filter({ visible: true }),
   ).toBeVisible();
@@ -84,22 +84,15 @@ test("owner validates, previews, publishes, edits, pauses, resumes and deletes a
   await page.locator('[name="price"]').fill("25");
   await page.getByRole("button", { name: "Save offer details" }).click();
   await expect(card).toContainText("25");
-  await card.getByRole("button", { name: "Pause" }).click();
-  await persona.selectOption("buyer");
-  await expect(page.getByText("Clear PET flakes")).toBeVisible();
-  await expect(card).toHaveCount(0);
-  await page.goto(editUrl);
-  await expect(page.getByLabel("Listing title")).toHaveCount(0);
-  await persona.selectOption("seller");
-  await page.getByRole("link", { name: "My listings" }).click();
-  await card.getByRole("button", { name: "Resume" }).click();
-  await persona.selectOption("buyer");
-  await card.getByRole("link", { name: "View details" }).click();
-  await expect(page.getByText("Clean aluminum")).toBeVisible();
-  await persona.selectOption("seller");
-  await page.getByRole("link", { name: "My listings" }).click();
-  await card.getByRole("button", { name: "Delete listing" }).click();
-  await card.getByRole("button", { name: "Confirm deletion" }).click();
+  await card.getByRole("button", { name: "Close offer" }).click();
+  const dialog = page.getByRole("dialog", { name: "Close offer" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await card.getByRole("button", { name: "Close offer" }).click();
+  await dialog.getByRole("button", { name: "Confirm closure" }).click();
+  await page.getByLabel("Status", { exact: true }).selectOption("Closed");
+  await expect(card).toContainText("Closed");
+  await expect(card.getByRole("link", { name: "Edit listing" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Marketplace", exact: true }).click();
   await expect(card).toHaveCount(0);
 });
 

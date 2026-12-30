@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { SystemState } from "../Shell";
+import { Modal, SystemState } from "../Shell";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -112,7 +112,10 @@ function ListingCard({
           <bdi>{offer.title}</bdi>
         </Heading>
         <p>
-          <bdi>{offer.city}</bdi> · {fmt(offer.remaining)} {unit}
+          <bdi>{offer.city}</bdi> · {manage && t("stockRatio")}{" "}
+          <bdi dir="ltr">
+            {fmt(offer.remaining)}{manage && " / " + fmt(offer.total)}
+          </bdi>{" "}{unit}
         </p>
         {factory && (
           <>
@@ -174,41 +177,27 @@ function ListingCard({
         {owned && (manage || detail) && (
           <>
             {mutable ? (
-              <div className="buttons">
-                <button
-                  onClick={() =>
-                    change(offer.id, {
-                      status: offer.status === "Paused" ? "Available" : "Paused",
-                    })
-                  }
-                >
-                  {t(offer.status === "Paused" ? "resume" : "pause")}
-                </button>
-                <button
-                  className="outline-action"
-                  onClick={() => setConfirming(true)}
-                >
-                  {t("deleteListing")}
-                </button>
-              </div>
+              <button className="outline-action close-offer" aria-haspopup="dialog"
+                onClick={() => setConfirming(true)}>
+                {t("closeOffer")}
+              </button>
             ) : (
-              isAvailable(offer) && <p role="status">{t("openDeal")}</p>
+              deals.some((deal) => deal.offerId === offer.id && hasOpenDeal(deal)) &&
+                <p role="status">{t("openDeal")}</p>
             )}
             {confirming && mutable && (
-              <div className="info" role="group" aria-label={t("deleteListing")}>
-                <p>{t("deletePrompt")}</p>
+              <Modal id="close-offer" title={t("closeOffer")} close={() => setConfirming(false)}>
+                <strong dir="auto">{offer.title}</strong>
+                <p>{t("closePrompt")}</p>
                 <div className="buttons">
-                  <button onClick={() => change(offer.id, { status: "Closed" })}>
-                    {t("confirmDelete")}
-                  </button>
-                  <button
-                    className="outline-action"
-                    onClick={() => setConfirming(false)}
-                  >
+                  <button className="outline-action" onClick={() => setConfirming(false)}>
                     {t("auth:cancel")}
                   </button>
+                  <button className="confirm-close" onClick={() => change(offer.id, { status: "Closed" })}>
+                    {t("confirmClose")}
+                  </button>
                 </div>
-              </div>
+              </Modal>
             )}
           </>
         )}
@@ -221,7 +210,7 @@ export function OfferDetails({ offer, threads, chatLink, factoryName, ...props }
   const { t } = useTranslation("marketplace");
   const { state } = useLocation();
   const owned = offer?.owner === props.actor;
-  const visible = offer && offer.status !== "Closed" && (owned || isAvailable(offer));
+  const visible = offer && (owned || isAvailable(offer));
   const backToListings = owned && state?.search === undefined;
   const conversations = props.approved && offer ? threads.filter((thread) =>
     thread.offerId === offer.id && thread.shared && (owned || thread.buyer === props.actor)
@@ -265,18 +254,22 @@ export function OfferDetails({ offer, threads, chatLink, factoryName, ...props }
 export function MyListings({ offers, activeOnly, ...props }) {
   const { t } = useTranslation("marketplace");
   const [status, setStatus] = useState("");
-  const mine = offers.filter(
-    (o) => o.owner === props.actor && o.status !== "Closed",
-  );
+  const [page, setPage] = useState(1);
+  const { state } = useLocation();
+  const mine = offers.filter((o) => o.owner === props.actor);
   const rows = mine.filter((o) => activeOnly ? isAvailable(o) : !status || o.status === status);
+  const pageSize = 6;
+  const pages = Math.ceil(rows.length / pageSize);
+  const current = Math.min(page, pages || 1);
   return (
-    <>
+    <section className="my-offers">
       <div className="listing-meta">
         <h1>{t("myListings")}</h1>
         <Link className="cta" to="/app/listings/new">
           {t("create")}
         </Link>
       </div>
+      {state?.notice && <p className="info" role="status">{t(state.notice)}</p>}
       {activeOnly ? (
         <div className="buttons">
           <span className="chip">{t("factory:offers")}</span>
@@ -284,9 +277,9 @@ export function MyListings({ offers, activeOnly, ...props }) {
         </div>
       ) : <label>
         {t("status")}
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="">{t("all")}</option>
-          {["Available", "Paused", "Reserved", "Sold"].map((key) => (
+          {["Available", "Reserved", "Sold", "Closed"].map((key) => (
             <option key={key} value={key}>
               {t(key)}
             </option>
@@ -294,7 +287,7 @@ export function MyListings({ offers, activeOnly, ...props }) {
         </select>
       </label>}
       <div className="listing-grid">
-        {rows.map((offer) => (
+        {rows.slice((current - 1) * pageSize, current * pageSize).map((offer) => (
           <ListingCard key={offer.id} {...props} offer={offer} manage />
         ))}
       </div>
@@ -303,7 +296,14 @@ export function MyListings({ offers, activeOnly, ...props }) {
           {t(mine.length ? "emptyStatus" : "emptyMine")}
         </p>
       )}
-    </>
+      {pages > 1 && (
+        <nav className="buttons" aria-label={t("myListings")}>
+          <button disabled={current === 1} onClick={() => setPage(current - 1)}>{t("public:previous")}</button>
+          <bdi role="status">{props.fmt(current)} / {props.fmt(pages)}</bdi>
+          <button disabled={current === pages} onClick={() => setPage(current + 1)}>{t("public:next")}</button>
+        </nav>
+      )}
+    </section>
   );
 }
 

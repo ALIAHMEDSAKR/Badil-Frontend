@@ -1381,3 +1381,71 @@ button.outline-action {
     --surface-exit: 0ms;
   }
 }
+
+.my-offers > label {
+  max-inline-size: 20rem;
+  margin-block: 1rem;
+}
+.my-offers .listing-body bdi[dir="ltr"] {
+  font: var(--mono-md);
+}
+.my-offers nav {
+  justify-content: center;
+  margin-block: 1rem;
+}
+button.close-offer {
+  color: var(--error);
+  border-color: currentColor;
+}
+button.confirm-close {
+  background: var(--error);
+  color: var(--on-error);
+}
+.offer-editor {
+  max-inline-size: 50rem;
+  margin-inline: auto;
+}
+.listing-form {
+  max-inline-size: none;
+  gap: 1.5rem;
+}
+.listing-form fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: 1rem;
+  padding: 0;
+  border: 0;
+}
+.listing-form legend {
+  font: var(--headline-sm);
+  margin-block-end: 1rem;
+}
+.listing-form :is(label, input, select, textarea) {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.listing-form input[type="number"] {
+  font-family: var(--font-data);
+  direction: ltr;
+}
+.listing-form .filters, .photo-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.photo-previews:empty {
+  display: none;
+}
+.photo-previews img {
+  inline-size: 100%;
+  block-size: 10rem;
+  object-fit: contain;
+  background: var(--surface-container-low);
+  border-radius: var(--rounded);
+  margin-block-end: 0.5rem;
+}
+.listing-form > .buttons {
+  border-block-start: 1px solid var(--outline-variant);
+  padding-block-start: 1rem;
+  gap: 1rem;
+}

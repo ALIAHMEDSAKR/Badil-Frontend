@@ -1,3 +1,4 @@
+import { photoLimitMB } from "../lib/settings";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -192,7 +193,7 @@ export default function Profile(props) {
             <input type="file" accept={photoTypes.join(",")} disabled={reading} onChange={choosePhoto} />
           </label>
           {reading && <p role="status">{t("common:loading")}</p>}
-          {invalid && <p role="alert">{t("marketplace:photoError")}</p>}
+          {invalid && <p role="alert">{t("marketplace:photoError", { limit: photoLimitMB })}</p>}
           {photo && <img className="factory-logo" src={photo} alt={t("logoPreview")} />}
           {(photo || invalid) && (
             <button type="button" className="outline-action" disabled={reading} onClick={() => removePhoto(0)}>

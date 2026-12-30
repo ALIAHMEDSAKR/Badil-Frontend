@@ -16,7 +16,7 @@ test("listing ownership, moderation and active deals constrain changes", () => {
   assert.equal(canManage(sample, "buyer"), false);
   assert.equal(canManage(sample, "seller"), true);
   assert.equal(canManage({ ...sample, status: "Reserved" }, "seller"), false);
-  assert.equal(canManage({ ...sample, status: "Paused" }, "seller"), true);
+  assert.equal(canManage({ ...sample, status: "Closed" }, "seller"), false);
   assert.equal(
     canManage(sample, "seller", { offerId: "pet", state: "Proposed" }),
     false,
