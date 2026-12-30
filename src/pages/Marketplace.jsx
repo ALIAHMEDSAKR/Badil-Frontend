@@ -12,6 +12,8 @@ import {
   units,
 } from "../lib/market";
 import { useFeed } from "../lib/useFeed";
+import { searchKey } from "../lib/matching";
+import { SearchSummary } from "./Matching";
 
 export const defaultFilters = {
   query: "",
@@ -357,12 +359,14 @@ export default function Marketplace({
   const query = filters.query.trim();
   const sorts = requests ? ["recent", "alphabetical"] : ["recent", "priceLow", "priceHigh", "alphabetical"];
   const snapshot = { ...filters, query };
-  const savedKey = JSON.stringify([requests, snapshot]);
+  const savedKey = searchKey(requests, snapshot);
   const mine = approved ? saved.filter((item) => item.owner === actor) : [];
   const recorded = mine.some((item) => item.key === savedKey);
   function saveSearch() {
     if (!approved || invalid || recorded) return;
-    setSaved([...saved, { owner: actor, key: savedKey, filters: snapshot, requests }]);
+    const item = { id: crypto.randomUUID(), active: true, owner: actor, key: savedKey, filters: snapshot, requests };
+    setSaved((rows) => rows.some((row) => row.owner === actor && row.key === savedKey)
+      ? rows : [...rows, item]);
   }
   const field = (key) => ({
     value: filters[key],
@@ -508,16 +512,12 @@ export default function Marketplace({
         </div>
         {mine.length > 0 && (
           <div className="buttons saved-searches">
-            <strong>{t("savedSearches")}</strong>
+            <Link className="factory-link" to="/app/saved-searches">{t("savedSearches")}</Link>
             {mine.map((item) => {
               const f = item.filters;
-              const city = publicCities.includes(f.city) ? t(f.city) : f.city;
               return (
                 <button className="outline-action" key={item.key} onClick={() => setFilters(f, item.requests)}>
-                  <bdi>{[t(item.requests ? "demand" : "supply"), f.query, f.category && t(f.category),
-                    city, (f.min || f.max) && [f.min && "≥ " + props.fmt(+f.min),
-                      f.max && "≤ " + props.fmt(+f.max), t(f.unit)].filter(Boolean).join(" "),
-                    t(f.sort)].filter(Boolean).join(" · ")}</bdi>
+                  <SearchSummary item={item} fmt={props.fmt} />
                 </button>
               );
             })}

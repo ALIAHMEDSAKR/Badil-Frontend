@@ -2,6 +2,12 @@
 
 ## UI planning checkpoint
 
+**Slice 10 implemented · 30 December 2026.** English and Arabic RTL. `/app/saved-searches` supports replay, keyword/category edits, activation and confirmed removal. Save from marketplace filters. Demand and city/quantity-only searches support replay only. Active supply searches use specified keywords and category for in-app alerts. All keyword terms must occur in the offer title or description.
+
+`/app/matches` groups publication-time matches by request and shows current availability, stale results and links. New offers alone trigger matching. Both paths exclude the seller and deduplicate independently. Distances use factory pins at publication, with unavailable distance when either pin is missing. Preview data lasts until reload. Email eligibility uses both switches, with no external delivery.
+
+One production build passed. Added matching tests, no unit or browser tests run. Next is Slice 11, factory notifications and matching preferences. Reuse the match and saved-search notice records for the inbox. Verify persona isolation, edit silence, stale links and both languages on the next browser pass.
+
 **Slice 9 implemented · 30 December 2026.** My requests supports Open, Locked and Closed filters, including the dashboard active link. Separate create, edit and detail routes use the factory city. Approved owners can edit open requests or confirm closure. Edits preserve dormant radius. Deal completion remains independent. Factory search links to open request details. Owners see available offers from other factories matching category and quantity after unit conversion. All changes stay local. English and Arabic RTL included.
 
 One production build passed. Added unit coverage for ownership, lifecycle guards, radius retention and compatible offers. No unit or browser tests ran. Next browser pass should check both languages, deep links, close confirmation and demand after deal completion. Next is Slice 10, saved searches and persisted request matches. Request chat remains in Slice 12.

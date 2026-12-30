@@ -10,6 +10,8 @@ import ListingForm from "./pages/ListingForm";
 import VerificationReview from "./pages/VerificationReview";
 import AdminInbox from "./pages/AdminInbox";
 import Requests from "./pages/Requests";
+import { SavedSearches, Matches } from "./pages/Matching";
+import { matchPublication } from "./lib/matching";
 import Dashboard from "./pages/Dashboard";
 import Profile, { Verification } from "./pages/Profile";
 import Settings from "./pages/Settings";
@@ -114,6 +116,9 @@ function App() {
     [read, setRead] = useState([]),
     [requests, setRequests] = useState([]),
     [saved, setSaved] = useState([]);
+  const [history, setHistory] = useState({ matches: [], notices: [] });
+  const matches = history.matches.filter((item) => item.owner === actor);
+  const notices = history.notices.filter((item) => item.owner === actor);
   const [moderated, setModerated] = useState(false),
     [suspended, setSuspended] = useState(false);
 
@@ -226,7 +231,8 @@ function App() {
   const destination = workspace?.account ? loginDestination(workspace) : "/offers";
   const from = location.state?.from;
   const returnAllowed = workspace?.account && factory && (
-    ["/app", "/app/profile", "/app/verification", "/app/settings", "/app/search"].includes(from) ||
+    ["/app", "/app/profile", "/app/verification", "/app/settings", "/app/search",
+      "/app/saved-searches", "/app/matches"].includes(from) ||
     (approved && /^\/app\/(listings|requests|chat|deals)$/.test(from))
   );
   const signedIn = <Navigate to={returnAllowed ? from : destination} replace />;
@@ -372,6 +378,7 @@ function App() {
         status: "Available",
       };
       setListings((rows) => [listing, ...rows]);
+      setHistory((current) => matchPublication(current, listing, requests, saved, workspaces, suspended));
     }
     nav("/app/listings", { state: { notice: editRoute ? "offerSaved" : "offerPublished" } });
   }
@@ -418,6 +425,8 @@ function App() {
                 ["/app", t("factory:dashboard")],
                 ["/app/profile", t("common:factoryProfile")],
                 ["/app/verification", t("auth:verification")],
+                ["/app/saved-searches", t("marketplace:savedSearches")],
+                ["/app/matches", t("marketplace:matches")],
                 ...(approved
                   ? [
                       ["/app/listings", t("marketplace:myListings")],
@@ -521,6 +530,14 @@ function App() {
                 setFilters={setFilters} online={online} />
             )}
           />
+          <Route path="/app/saved-searches" element={factory ? (
+            <SavedSearches key={actor} actor={actor} approved={approved} saved={saved}
+              setSaved={setSaved} setFilters={setFilters} notices={notices} offers={offers} fmt={fmt} />
+          ) : gated} />
+          <Route path="/app/matches" element={factory ? (
+            <Matches matches={matches} requests={requestRows.filter((row) => row.owner === actor)}
+              offers={offers} fmt={fmt} />
+          ) : gated} />
           <Route
             path="/app/search"
             element={factory ? (
@@ -695,7 +712,7 @@ function App() {
             <Route key={suffix} path={"/app/requests" + suffix}
               element={approved || (factory && suffix === "/:id") ? (
                 <Requests key={actor + location.pathname} actor={actor} city={city}
-                  requests={requestRows} offers={offers} setRequests={setRequests}
+                  requests={requestRows} offers={offers} matches={matches} setRequests={setRequests}
                   mode={suffix} approved={approved} fmt={fmt} />
               ) : gated}
             />

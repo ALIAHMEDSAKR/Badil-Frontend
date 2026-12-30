@@ -74,7 +74,7 @@ function RequestCard({ row, fmt, detail, children }) {
   );
 }
 
-export default function Requests({ mode, actor, approved, requests, setRequests, city, offers, fmt }) {
+export default function Requests({ mode, actor, approved, requests, setRequests, city, offers, matches, fmt }) {
   const { t } = useTranslation("marketplace");
   const { id } = useParams();
   const navigate = useNavigate();
@@ -128,7 +128,7 @@ export default function Requests({ mode, actor, approved, requests, setRequests,
   }
   if (!row || (!mine && !isActiveRequest(row))) return <SystemState title="pageUnavailable" />;
   const backToList = mine && state?.search === undefined;
-  const matches = mutable ? offers.filter((offer) => compatibleOffer(row, offer)) : [];
+  const compatible = mutable ? offers.filter((offer) => compatibleOffer(row, offer)) : [];
   return (
     <section className="offer-editor">
       <Link className="factory-link" to={backToList ? { pathname: base, search: state?.list }
@@ -136,6 +136,9 @@ export default function Requests({ mode, actor, approved, requests, setRequests,
         {t(backToList ? "myRequests" : "common:marketplace")}
       </Link>
       <RequestCard row={row} fmt={fmt} detail>
+        {mine && matches.some((match) => match.requestId === id) && (
+          <Link className="factory-link" to="/app/matches">{t("matches")}</Link>
+        )}
         {mutable && (
           <div className="buttons">
             <Link className="cta" to={base + "/" + id + "/edit"} state={state}>{t("editRequest")}</Link>
@@ -156,8 +159,8 @@ export default function Requests({ mode, actor, approved, requests, setRequests,
       {mutable && (
         <>
           <h2>{t("compatibleOffers")}</h2>
-          {!matches.length && <p className="info">{t("noAvailableOffers")}</p>}
-          {matches.map((offer) => (
+          {!compatible.length && <p className="info">{t("noAvailableOffers")}</p>}
+          {compatible.map((offer) => (
             <p key={offer.id}>
               <Link className="factory-link" to={"/app/offers/" + offer.id}><bdi>{offer.title}</bdi></Link>
               {" · "}{fmt(offer.remaining)} {t(offer.unit)} · <bdi>{offer.city}</bdi>

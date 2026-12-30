@@ -115,7 +115,8 @@ export function updateRequest(rows, id, actor, changes) {
 
 export function compatibleOffer(request, offer) {
   if (!isActiveRequest(request) || !isAvailable(offer) ||
-      offer.owner === request.owner || offer.categoryKey !== request.categoryKey)
+      offer.owner === request.owner ||
+      (offer.categoryKey ?? offer.category) !== (request.categoryKey ?? request.category))
     return false;
   const quantity = convertQuantity(Number(request.qty), request.unit, offer.unit);
   return quantity !== null && quantity >= offer.min && quantity <= offer.remaining;
