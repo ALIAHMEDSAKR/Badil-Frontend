@@ -6,11 +6,36 @@ import {
   filterOffers,
   initialOffers,
   isAvailable,
+  isActiveRequest,
+  updateRequest,
+  compatibleOffer,
   sample,
   actions,
   transition,
   proposalValid,
 } from "../src/lib/market.js";
+
+test("only open request owners can edit or close, preserving dormant radius", () => {
+  const row = { id: "r", owner: "buyer", qty: "5", radiusKm: 40 };
+  const edit = (request, actor) => updateRequest([request], "r", actor, { qty: "8" })[0];
+  assert.deepEqual(edit(row, "buyer"), { ...row, qty: "8" });
+  assert.equal(edit(row, "seller"), row);
+  const locked = { ...row, locked: true };
+  assert.equal(edit(locked, "buyer"), locked);
+  const [closed] = updateRequest([row], "r", "buyer", { closed: true });
+  assert.equal(isActiveRequest(closed), false);
+  assert.equal(edit(closed, "buyer"), closed);
+});
+
+test("request links require available external supply in the same category and quantity range", () => {
+  const row = { owner: "buyer", categoryKey: "paper", qty: "1", unit: "Ton" };
+  const offer = { owner: "seller", categoryKey: "paper", unit: "Kg", min: 500, remaining: 1000, status: "Available" };
+  assert.ok(compatibleOffer(row, offer));
+  for (const change of [{ owner: "buyer" }, { locked: true }, { categoryKey: "wood" },
+    { remaining: 999 }, { min: 1001 }, { unit: "Piece" }, { status: "Closed" }]) {
+    assert.equal(compatibleOffer(row, { ...offer, ...change }), false);
+  }
+});
 
 test("listing ownership, moderation and active deals constrain changes", () => {
   assert.equal(canManage(sample, "buyer"), false);

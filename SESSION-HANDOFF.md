@@ -1,6 +1,10 @@
-# Badil frontend checkpoint · 29 December 2026
+# Badil frontend checkpoint · 30 December 2026
 
 ## UI planning checkpoint
+
+**Slice 9 implemented · 30 December 2026.** My requests supports Open, Locked and Closed filters, including the dashboard active link. Separate create, edit and detail routes use the factory city. Approved owners can edit open requests or confirm closure. Edits preserve dormant radius. Deal completion remains independent. Factory search links to open request details. Owners see available offers from other factories matching category and quantity after unit conversion. All changes stay local. English and Arabic RTL included.
+
+One production build passed. Added unit coverage for ownership, lifecycle guards, radius retention and compatible offers. No unit or browser tests ran. Next browser pass should check both languages, deep links, close confirmation and demand after deal completion. Next is Slice 10, saved searches and persisted request matches. Request chat remains in Slice 12.
 
 **Slice 8 implemented · 30 December 2026.** My offers includes status filters, paging, remaining and total quantities, and read-only Reserved, Sold and Closed history. Create and edit share grouped fields and photo previews. Confirmed Close replaces Pause, Resume and Delete. English and Arabic RTL supported. Preview writes remain local. Production build passed once. No unit or browser tests ran. Verify both languages, photo removal, close confirmation and history during the next browser pass. Next is Slice 9, requests list, editor and detail.
 

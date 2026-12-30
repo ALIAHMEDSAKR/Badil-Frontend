@@ -552,9 +552,8 @@ export default function Marketplace({
                 <h2><bdi>{item.title}</bdi></h2>
                 <p><bdi>{item.seller}</bdi> · <bdi>{item.city}</bdi></p>
                 <strong>{props.fmt(item.remaining)} {t(item.unit)}</strong>
-                {approved && item.owner === actor && (
-                  <Link className="factory-link" to="/app/requests">{t("common:materialRequests")}</Link>
-                )}
+                <Link className="cta" to={"/app/requests/" + item.id}
+                  state={{ search: params.toString() }}>{t("details")}</Link>
               </article>
             ) : (
               <ListingCard {...props} key={item.id} offer={item} search={params.toString()} />

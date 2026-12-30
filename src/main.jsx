@@ -233,7 +233,7 @@ function App() {
   function addNotice(message, route) {
     setInbox((list) => [...list, { message, route }]);
   }
-  const { offers, demand } = useMemo(() => {
+  const { offers, demand, requestRows } = useMemo(() => {
     function material(row) {
       const profile = workspaces[row.owner].profile;
       const cityKey = row.owner === "seller" ? sample.city : "marketplace:cairo";
@@ -246,16 +246,19 @@ function App() {
         seller: profile?.name || (row.owner === "seller" ? sample.seller : "Nile"),
       };
     }
+    const requestRows = requests.map((row) => ({
+      ...material(row),
+      remaining: Number(row.qty),
+      locked: row.locked || (suspended && row.owner === "seller"),
+    })).reverse();
     return {
       offers: listings.map((row) => ({
         ...material(row),
         title: row.customTitle ? row.title : t(row.title),
         locked: (suspended && row.owner === "seller") || (moderated && row.id === sample.id),
       })),
-      demand: requests
-        .filter((row) => isActiveRequest(row) && !(suspended && row.owner === "seller"))
-        .map((row) => ({ ...material(row), remaining: Number(row.qty) }))
-        .reverse(),
+      requestRows,
+      demand: requestRows.filter((row) => isActiveRequest(row)),
     };
   }, [listings, requests, workspaces, t, moderated, suspended]);
 
@@ -688,23 +691,15 @@ function App() {
             path="/app/verification"
             element={factory ? <Verification key={actor} {...profileProps} standalone /> : gated}
           />
-          <Route
-            path="/app/requests"
-            element={
-              !approved ? (
-                gated
-              ) : (
-                <Requests
-                  party={actor}
-                  requests={requests}
-                  activeOnly={view === "active"}
-                  setRequests={setRequests}
-                  suspended={suspended}
-                  fmt={fmt}
-                />
-              )
-            }
-          />
+          {["", "/new", "/:id", "/:id/edit"].map((suffix) => (
+            <Route key={suffix} path={"/app/requests" + suffix}
+              element={approved || (factory && suffix === "/:id") ? (
+                <Requests key={actor + location.pathname} actor={actor} city={city}
+                  requests={requestRows} offers={offers} setRequests={setRequests}
+                  mode={suffix} approved={approved} fmt={fmt} />
+              ) : gated}
+            />
+          ))}
           <Route
             path="/app/propose/:id?"
             element={
