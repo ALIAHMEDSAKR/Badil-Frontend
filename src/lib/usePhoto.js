@@ -1,4 +1,4 @@
-import { photoLimitMB } from "./settings";
+import { usePlatform } from "./settings";
 import { useState } from "react";
 
 export const photoTypes = ["image/png", "image/jpeg", "image/webp"];
@@ -17,6 +17,7 @@ async function readPhoto(file) {
 }
 
 export function usePhoto(initial) {
+  const { photoLimitMB } = usePlatform();
   const [photos, setPhotos] = useState(() =>
     Array.isArray(initial) ? initial : initial ? [initial] : [],
   );
@@ -50,7 +51,7 @@ export function usePhoto(initial) {
   }
 
   return {
-    photos, photo: photos[0] ?? null, reading, invalid, choosePhoto, removePhoto,
+    photos, photo: photos[0] ?? null, reading, invalid, choosePhoto, removePhoto, photoLimitMB,
     clearError: () => setInvalid(false),
   };
 }

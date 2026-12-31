@@ -269,6 +269,7 @@ header nav a:last-child, .tools .menu {
 }
 .rail nav, dialog nav {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 4px;
 }
@@ -849,6 +850,10 @@ dialog::backdrop {
 .modal-heading h2 {
   margin: 0;
   font: var(--title-lg);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  max-block-size: 30dvh;
+  overflow: auto;
 }
 .modal-body {
   overflow: auto;
@@ -1357,7 +1362,7 @@ button.outline-action {
 .trade [role="alert"] {
   color: var(--error);
 }
-.deal-escrow, .deal-confirm, .deal-history {
+.deal-escrow, .deal-history {
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
@@ -1374,9 +1379,57 @@ button.outline-action {
   text-decoration: underline;
   padding-block: 0.75rem;
 }
-.deal-confirm {
-  margin: 0;
-  overflow-y: auto;
+.admin main, .admin .factory-counts a, .trade, .modal-body {
+  overflow-wrap: anywhere;
+}
+:is(.admin main, .trade, .modal-body) :is(label, input, select, textarea, form, bdi) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.admin main .buttons label {
+  flex: 1 1 14rem;
+}
+.admin main .buttons:has(label) {
+  align-items: end;
+}
+.admin main :is(input, select, textarea) {
+  inline-size: 100%;
+}
+.admin main .deal-grid {
+  background: var(--surface-container);
+}
+.admin main :is(article, form) > button {
+  margin-block-start: 0.75rem;
+}
+.admin main a:not(.cta, .outline-action) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.admin .rail nav a.active, .admin #navigation nav a.active {
+  border-inline-start: 3px solid currentColor;
+}
+.admin main nav {
+  justify-content: center;
+}
+@media (width < 640px) {
+  .admin main :is(form, article), .modal-body form {
+    padding: 1rem;
+  }
+  .admin main .buttons > button, .modal-body .buttons > button {
+    flex: 1 1 100%;
+  }
+}
+@media (width < 380px), (height < 400px) {
+  header {
+    position: static;
+    flex-wrap: wrap;
+  }
+  .preview label { flex-wrap: wrap; }
+  .tools { justify-content: end; }
+}
+@media (forced-colors: active) {
+  button, .cta, .chip { border: 1px solid ButtonText; }
+  :focus-visible { outline: 3px solid Highlight; }
 }
 button.deal-danger {
   background: var(--error);

@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { useTranslation } from "react-i18next";
 import { Modal, SystemState } from "../Shell";
 import { chatLink } from "../lib/chat";
-import { categories, compatibleOffer, isActiveRequest, units, updateRequest } from "../lib/market";
+import { useCategories } from "../lib/catalog";
+import { compatibleOffer, isActiveRequest, units, updateRequest } from "../lib/market";
 
 const base = "/app/requests";
 const statuses = { active: "open", locked: "admin:locked", closed: "closed" };
@@ -13,6 +14,7 @@ function statusOf(row) {
 }
 
 function RequestForm({ row, city, save }) {
+  const categories = useCategories();
   const { t } = useTranslation("marketplace");
   function submit(event) {
     event.preventDefault();

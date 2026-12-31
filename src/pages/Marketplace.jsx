@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { Modal, SystemState } from "../Shell";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useCategories } from "../lib/catalog";
 import {
-  categories,
   canManage,
   hasOpenDeal,
   filterOffers,
@@ -321,6 +321,7 @@ export default function Marketplace({
 }) {
   const { t } = useTranslation("marketplace");
   const { factory, approved, actor } = props;
+  const categories = useCategories();
   const [params, setParams] = useSearchParams();
   const requests = factory && params.get("tab") === "requests";
   const category = params.get("category");

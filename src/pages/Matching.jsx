@@ -2,7 +2,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Modal } from "../Shell";
-import { categories, compatibleOffer } from "../lib/market";
+import { useCategories } from "../lib/catalog";
+import { compatibleOffer } from "../lib/market";
 import { hasKeywords, notificationOfferPath, searchKey } from "../lib/matching";
 
 function OfferHit(props) {
@@ -76,6 +77,7 @@ export function SearchSummary({ item, fmt }) {
 }
 
 export function SavedSearches({ actor, approved, saved, setSaved, setFilters, notices, offers, fmt }) {
+  const categories = useCategories();
   const { t } = useTranslation("marketplace");
   const navigate = useNavigate();
   const [dialog, setDialog] = useState(null);

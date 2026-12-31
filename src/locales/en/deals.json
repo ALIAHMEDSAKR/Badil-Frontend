@@ -1,4 +1,8 @@
 {
+  "confirm_continue": "End the administrative review and restore the permitted actions?",
+  "confirm_unreserved": "Cancel this proposal? No stock was reserved.",
+  "confirm_award": "Release the simulated balance to the seller and close the dispute?",
+  "dispute": "Dispute",
   "by_buyer": "Buyer",
   "by_seller": "Seller",
   "by_admin": "Administrator",

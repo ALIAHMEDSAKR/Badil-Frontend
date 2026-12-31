@@ -2,6 +2,22 @@
 
 ## UI planning checkpoint
 
+**Slice 22 complete · 31 December 2026.** Source review complete for English and Arabic RTL. Shared modal focus and dismissal, keyboard paging, narrow layouts, forced colors, draft retention and verification deep links updated. No live service integration. Still unverified at runtime: full trades and interrupted flows, keyboard-only use, 200% zoom, light/dark themes, device widths and cross-browser behavior. No unit or browser tests ran. Production build passed. Build-only verification.
+
+**Slice 21 complete · 31 December 2026.** Owner-only admin accounts, email invitations, single-use password setup, replacement tokens, sign-in, protected owner and confirmed access changes. Expiry checked when supplied. Links are session-local with no email delivery or invented lifetime. Production build passed. Build-only verification.
+
+**Slice 20 complete · 31 December 2026.** Session settings validate windows, reminder lead, transport and uploads. Existing photo default retained. Future stages record cutoffs and new proposals snapshot estimates only when configured. Read-only paged Cairo audit records IDs and field names, excluding sensitive values. IP and correlation metadata unavailable. Production build passed. Build-only verification.
+
+**Slice 19 complete · 31 December 2026.** Added flagged review filters, mandatory notes, read-only deal history, open/resolved dispute queues and confirmed release or refund with final receipt. Inbox links target individual cases. Corrected Arabic JSON syntax before rebuild. Production build passed. Build-only verification.
+
+**Slice 18 complete · 31 December 2026.** Moderation now covers all offers and requests with lock reasons and independent suspension. Bilingual categories support creation, rename and activation across forms and search. Listings and saved searches protect used categories. Production build passed. Build-only verification.
+
+**Slice 17 complete · 31 December 2026.** Added verification and user queues, session-only document downloads, reasoned suspension, confirmed reactivation and flags for affected open deals. Sign-in and listing visibility respect suspension. Production build passed. Build-only verification.
+
+**Slice 16 complete · 31 December 2026.** Added admin route gate, forced owner password setup, nine dashboard counters and separate active-admin notifications with bell and paged reads. Existing admin persona remains cleared. Production build passed. Build-only verification.
+
+**Slice 15 complete · 31 December 2026.** Participant dispute route, required reason, confirmation, frozen hold and read-only ruling linked to settlement. Existing inline actions retained. Production build passed. Build-only verification.
+
 **Slice 14 implemented · 31 December 2026.** English and Arabic RTL. Participant deal details and `/app/deals/:id/escrow` share a Cairo timeline, simulated payment disclosure, held amount, shipping, delivery and inspection. Detail and escrow pages confirm post-proposal actions. My Deals and chat retain inline actions. Closed deals link to read-only `/app/deals/:id/settlement` receipts with payment outcome, timestamps, stock effect and applicable notes. Unfunded cancellations show no payment.
 
 Preview history lasts until reload. Optional UTC cutoffs in `deal.deadlines` use state names. Acceptance and deposit allow the exact cutoff. No deadline settings or transport rate are supplied. Inspection shows elapsed time from delivery. No automatic transitions, real payments or remote reconciliation. Local transitions reject repeat deposits on funded deals.

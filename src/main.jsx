@@ -8,7 +8,15 @@ import Marketplace, {
 } from "./pages/Marketplace";
 import ListingForm from "./pages/ListingForm";
 import VerificationReview from "./pages/VerificationReview";
+import AdminUsers from "./pages/AdminUsers";
+import { AdminAccounts, Invitation } from "./pages/AdminAccounts";
+import { Categories, Moderation } from "./pages/Moderation";
+import { Catalog } from "./lib/catalog";
+import { Platform, photoLimitMB, startStage } from "./lib/settings";
+import { PlatformSettings, Audit } from "./pages/Platform";
+import { categories } from "./lib/market";
 import AdminInbox from "./pages/AdminInbox";
+import { AdminDashboard, AdminPassword } from "./pages/Admin";
 import Requests from "./pages/Requests";
 import { SavedSearches, Matches } from "./pages/Matching";
 import { distanceKm, matchPublication, markNotificationsRead } from "./lib/matching";
@@ -43,6 +51,7 @@ import {
   HashRouter,
   Link,
   Navigate,
+  Outlet,
   Route,
   Routes,
   useLocation,
@@ -75,8 +84,9 @@ const personas = {
   buyer: "auth:approvedBuyer",
   seller: "auth:approvedSeller",
   admin: "auth:administrator",
+  owner: "admin:owner",
 };
-import Deals, { DealCard } from "./pages/Deals";
+import Deals, { AdminDeals, DealCard } from "./pages/Deals";
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -115,22 +125,62 @@ function App() {
       [owner]: { ...current[owner], ...changes },
     }));
   }
-  const [inbox, setInbox] = useState([]),
-    [read, setRead] = useState([]),
-    [requests, setRequests] = useState([]),
+  const [admins, setAdmins] = useState({
+    owner: { active: true, force: true }, admin: { active: true },
+  });
+  const staff = admins[actor]?.active ? admins[actor] : null;
+  const admin = !!staff && !staff.force;
+  const [settings, setSettings] = useState({ photoLimitMB });
+  const [entries, setEntries] = useState([]);
+  function audit(entity, target, action, fields = []) {
+    if (!staff) return;
+    if (entity !== "settings") setNotice("admin:saved");
+    // Store only opaque identifiers and allowlisted field names, never input values.
+    const entry = { id: crypto.randomUUID(), at: Date.now(), actor, entity, target, action, fields };
+    setEntries(all => [entry, ...all]);
+  }
+  const [events, setEvents] = useState([]);
+  const [reads, setReads] = useState({});
+  const inbox = events.filter(event => event.recipients.includes(actor));
+  const read = reads[actor] ?? [];
+  function setRead(value) {
+    setReads(all => ({ ...all, [actor]: typeof value === "function" ? value(all[actor] ?? []) : value }));
+  }
+  const [requests, setRequests] = useState([]),
     [saved, setSaved] = useState([]);
   const [history, setHistory] = useState({ matches: [], notices: [] });
   const matches = history.matches.filter((item) => item.owner === actor);
   const notices = history.notices.filter((item) => item.owner === actor);
   const notifications = [...matches, ...notices].sort((a, b) => b.notificationId - a.notificationId);
   const unread = notifications.filter((item) => !item.read).length;
-  const [moderated, setModerated] = useState(false),
-    [suspended, setSuspended] = useState(false);
+  const [catalog, setCatalog] = useState(() => categories.map(key => ({ key, active: true })));
+  function used(key) {
+    const id = "marketplace:" + key;
+    return [...listings, ...requests].some(row => row.category === id) ||
+      saved.some(row => row.filters.category === id);
+  }
+  function saveCategory(item, names) {
+    if (!admin || !online || (!item.active && used(item.key))) return;
+    const key = item.key ?? crypto.randomUUID();
+    audit("categories", key, names ? item.key ? "edit" : "create" : item.active ? "enable" : "disable");
+    if (names) for (const [lng, value] of Object.entries(names))
+      i18n.addResource(lng, "marketplace", key, value);
+    setCatalog(all => item.key ? all.map(row => row.key === key ? item : row) : [...all, { ...item, key }]);
+  }
+  function moderate(kind, row, reason) {
+    if (!admin || !online || !reason) return;
+    const update = kind === "offer" ? setListings : setRequests;
+    audit("moderation", row.id, row.moderation ? "unlock" : "lock");
+    update(all => all.map(item => item.id !== row.id ? item : {
+      ...item, locked: !item.moderation, moderation: item.moderation ? "" : reason,
+      unlockReason: item.moderation ? reason : "",
+    }));
+  }
 
   const online = useSyncExternalStore(network.subscribe, network.current);
   const nav = useNavigate();
   const location = useLocation();
-  const factory = Boolean(workspace) && !(actor === "seller" && suspended);
+  const factory = Boolean(workspace) && !workspace.suspended;
   const approved = factory && workspace.verification === "approved";
   function markRead(items) {
     if (!factory) return;
@@ -158,6 +208,36 @@ function App() {
   const go = (route) => nav(route);
   const params = new URLSearchParams(location.search);
   const pendingId = registration && accountId(registration.email);
+  const ownerAccess = admin && actor === "owner";
+  const adminEntries = Object.entries(admins);
+  const ticket = params.getAll("token").length === 1 &&
+    adminEntries.find(([,item]) => item.token && item.token === params.get("token"));
+  function invite(email) {
+    if (!ownerAccess || !online || !email || workspaces[accountId(email)] ||
+        pendingId === accountId(email) || email === googleAccount.email.toLowerCase() ||
+        adminEntries.some(([,item]) => item.email === email)) return false;
+    const id = crypto.randomUUID();
+    const token = previewToken();
+    setAdmins(all => ({ ...all, [id]: {email, token, active:false} }));
+    audit("accounts", id, "invite");
+    return true;
+  }
+  function changeAdmin(id, action) {
+    if (!ownerAccess || !online || id === "owner" || !Object.hasOwn(admins,id)) return;
+    const item = admins[id];
+    if (item.token ? action !== "resend" : action !== (item.active ? "disable" : "enable")) return;
+    const next = item.token ? {email:item.email, active:false, token:previewToken()} :
+      {...item, active:!item.active};
+    setAdmins(all => ({ ...all, [id]: next }));
+    audit("accounts", id, action);
+  }
+  function acceptInvitation(password) {
+    if (!ticket || !online) return;
+    const [id, item] = ticket;
+    const next = {email:item.email, active:true, matchesPassword:mockCredential(password)};
+    setAdmins(all => all[id].token === item.token ? {...all, [id]:next} : all);
+    logout(true);
+  }
   function saveAccount({ email, username, matchesPassword }) {
     updateWorkspace(accountId(email), {
       account: { email, username },
@@ -182,6 +262,13 @@ function App() {
   }
   function login(email, password, linkGoogle = false) {
     const id = accountId(email);
+    const member = adminEntries.find(([,item]) => item.email && accountId(item.email) === id);
+    if (member) {
+      const [key, item] = member;
+      if (linkGoogle || !item.active || !item.matchesPassword?.(password)) return "invalidCredentials";
+      enterAccount(key);
+      return;
+    }
     if (id === pendingId && registration.matchesPassword(password)) {
       go("/confirm");
       return;
@@ -238,7 +325,7 @@ function App() {
     setFilters(defaultFilters);
     nav("/login", { replace });
   }
-  const destination = workspace?.account ? loginDestination(workspace) : "/offers";
+  const destination = staff ? "/admin" : workspace?.account ? loginDestination(workspace) : "/offers";
   const from = location.state?.from;
   const returnAllowed = workspace?.account && factory && (
     ["/app", "/app/profile", "/app/verification", "/app/settings", "/app/search",
@@ -247,7 +334,8 @@ function App() {
   );
   const signedIn = <Navigate to={returnAllowed ? from : destination} replace />;
   function addNotice(message, route) {
-    setInbox((list) => [...list, { message, route }]);
+    const recipients = Object.keys(admins).filter(id => admins[id].active);
+    setEvents(list => [...list, { message, route, recipients }]);
   }
   const { offers, demand, requestRows } = useMemo(() => {
     function material(row) {
@@ -265,18 +353,20 @@ function App() {
     const requestRows = requests.map((row) => ({
       ...material(row),
       remaining: Number(row.qty),
-      locked: row.locked || (suspended && row.owner === "seller"),
+      suspended: workspaces[row.owner].suspended,
+      locked: row.locked || workspaces[row.owner].suspended,
     })).reverse();
     return {
       offers: listings.map((row) => ({
         ...material(row),
         title: row.customTitle ? row.title : t(row.title),
-        locked: (suspended && row.owner === "seller") || (moderated && row.id === sample.id),
+        suspended: workspaces[row.owner].suspended,
+        locked: workspaces[row.owner].suspended || row.locked,
       })),
       requestRows,
       demand: requestRows.filter((row) => isActiveRequest(row)),
     };
-  }, [listings, requests, workspaces, t, moderated, suspended]);
+  }, [listings, requests, workspaces, t, catalog]);
 
   const actionRoute = useMatch("/app/:action/:id?");
   const editRoute = useMatch("/app/listings/:id/edit");
@@ -287,6 +377,7 @@ function App() {
     approved && isAvailable(selected) && selected.owner !== actor;
   const proposalDistance = canTrade && actionRoute?.params.action === "propose"
     ? distanceKm(workspace.profile, workspaces[selected.owner]?.profile) : null;
+  const estimate = proposalDistance == null || settings.rate == null ? null : proposalDistance * settings.rate;
   const chatting = actionRoute?.params.action === "chat";
   const buyer = chatting ? params.get("buyer") ?? actor : actor;
   const kind = chatting ? params.get("type") ?? "offer" : "offer";
@@ -312,7 +403,7 @@ function App() {
   const rows = deals.flatMap((deal) => {
     const offer = offers.find((row) => row.id === deal.offerId);
     const party =
-      actor === "admin"
+      admin
         ? "admin"
         : actor === deal.buyer
           ? "buyer"
@@ -339,7 +430,7 @@ function App() {
       deal.offerId === selectedId && deal.buyer === buyer && hasOpenDeal(deal),
   );
   const writable = chatAllowed && !listing.locked && (listingOpen || !!current) &&
-    !(suspended && buyer === "seller");
+    !workspaces[buyer]?.suspended;
   function updateThread(action) {
     if (action.type === "share") {
       if (!canTrade || requestChat) return;
@@ -357,8 +448,16 @@ function App() {
     updateListing,
     addNotice,
     deals,
-    save: (next) =>
-      setDeals((all) => all.map((d) => (d.id === next.id ? next : d))),
+    save: (next) => {
+      const previous = deals.find(d => d.id === next.id);
+      if (!previous) return;
+      if (admin) {
+        const action = next.review ? "flagForReview" : next.history?.at(-1)?.action;
+        audit("dealReview", next.id, ({continue:"continueDeal", cancel:"cancelDeal"})[action] ?? action);
+      }
+      const updated = previous.state === next.state ? next : startStage(next, settings);
+      setDeals(all => all.map(d => d === previous ? updated : d));
+    },
   };
   const city =
     workspace?.profile?.city ||
@@ -392,7 +491,7 @@ function App() {
         status: "Available",
       };
       setListings((rows) => [listing, ...rows]);
-      setHistory((current) => matchPublication(current, listing, requests, saved, workspaces, suspended));
+      setHistory((current) => matchPublication(current, listing, requests, saved, workspaces));
     }
     nav("/app/listings", { state: { notice: editRoute ? "offerSaved" : "offerPublished" } });
   }
@@ -405,16 +504,44 @@ function App() {
     deals,
     change: changeListing,
   };
-  const identity = workspace?.account?.username ?? t(personas[actor]);
+  const identity = staff?.email ?? workspace?.account?.username ?? t(personas[actor]);
   const profileProps = {
     workspace,
     update: (changes) => updateWorkspace(actor, changes),
-    addNotice,
+    addNotice: message => addNotice(message, "/admin/verifications/" + (Object.keys(workspaces).indexOf(actor) + 1)),
   };
   const view = params.get("view");
+  const adminPage = actor + location.pathname + location.search;
+  const people = admin ? Object.entries(workspaces).map(([owner, item], index) => ({
+    key: String(index + 1), owner, item,
+    name: item.profile?.name || item.account?.username || t(personas[owner]),
+    active: [...offers.filter(isAvailable), ...demand].filter(row => row.owner === owner),
+  })) : [];
+  function decide(owner, changes) {
+    if (!admin || !online || workspaces[owner].verification !== "pending") return;
+    audit("verifications", people.find(person => person.owner === owner).key, changes.verification === "approved" ? "approve" : "reject");
+    updateWorkspace(owner, changes);
+  }
+  function changeAccess(owner, reason) {
+    if (!admin || !online) return;
+    const suspend = !workspaces[owner].suspended;
+    if (suspend && !reason) return;
+    audit("users", people.find(person => person.owner === owner).key, suspend ? "suspend" : "reactivate");
+    updateWorkspace(owner, { suspended: suspend, suspensionReason: reason });
+    if (!suspend) return;
+    const affected = rows.filter(({deal, offer}) => hasOpenDeal(deal) &&
+      (deal.buyer === owner || offer.owner === owner));
+    const ids = new Set(affected.map(row => row.deal.id));
+    setDeals(all => all.map(d => ids.has(d.id) ? { ...d, review: true, reviewReason: reason } : d));
+    affected.forEach(({deal}) => addNotice("admin:flaggedDeal", "/admin/deals/" + deal.id));
+  }
+  const userProps = { people, view, online, decide, change: changeAccess };
   const links =
-    actor === "admin"
+    staff?.force ? [] : admin
       ? [
+          ["/admin", t("admin:dashboard")],
+          ["/admin/verifications", t("admin:verifications")],
+          ["/admin/users", t("admin:users")],
           [
             "/admin/inbox",
             t("common:adminInbox") +
@@ -423,7 +550,12 @@ function App() {
               ")",
           ],
           ["/admin/review", t("common:dealReview")],
+          ["/admin/disputes", t("admin:rulings")],
           ["/admin/moderation", t("admin:moderation")],
+          ["/admin/categories", t("admin:categories")],
+          ["/admin/settings", t("admin:settings")],
+          ["/admin/audit", t("admin:audit")],
+          ...(ownerAccess ? [["/admin/accounts", t("admin:accounts")]] : []),
         ]
       : [
           [factory ? "/app/search" : "/offers", t("common:marketplace")],
@@ -457,7 +589,7 @@ function App() {
         ];
   const gated = (
     <SystemState
-      title={actor === "seller" && suspended ? "suspended" : "forbidden"}
+      title={workspace?.suspended ? "suspended" : "forbidden"}
       message={approved ? undefined : "thisActionRequiresAnActiveApprovedFactory"}
       login={actor === "guest"}
       verify={factory && !approved && location.pathname !== "/app/profile"}
@@ -467,7 +599,7 @@ function App() {
 
   return (
     <div
-      className={actor === "guest" ? "public" : actor === "admin" ? "workspace admin" : "workspace"}
+      className={actor === "guest" ? "public" : staff ? "workspace admin" : "workspace"}
       onInvalidCapture={(e) => {
         const f = e.target;
         if (f.setCustomValidity)
@@ -488,7 +620,8 @@ function App() {
         {t("common:skipToContent")}
       </a>
       <Navigation
-        unread={unread}
+        admin={admin}
+        unread={admin ? inbox.length - read.length : unread}
         fmt={fmt}
         links={links}
         actor={actor}
@@ -502,10 +635,11 @@ function App() {
           <select
             value={actor}
             onChange={(e) => {
+              if (admins[e.target.value] && !admins[e.target.value].active) return;
               setActor(e.target.value);
               setFilters(defaultFilters);
               const next = e.target.value;
-              go(next === "admin" ? "/admin/inbox" : workspaces[next] && !(next === "seller" && suspended)
+              go(admins[next]?.active ? (next === "admin" ? "/admin/inbox" : "/admin") : workspaces[next]
                 ? "/app/search" : "/offers");
             }}
           >
@@ -514,7 +648,8 @@ function App() {
                 {item.account.username}
               </option>
             ))}
-            {Object.entries(personas).map(([id, v]) => (
+            {staff?.email && <option value={actor}>{staff.email}</option>}
+            {Object.entries(personas).filter(([id]) => !admins[id] || admins[id].active).map(([id, v]) => (
               <option key={id} value={id}>
                 {t(v)}
               </option>
@@ -524,7 +659,9 @@ function App() {
       </div>
       <main className="text-start" id="main" tabIndex="-1">
         {!online && <p role="status" className="info offline">{t("errors:youAreOffline")}</p>}
-        <div role="status" className="notice">{notice && t(notice)}</div>
+        <div role="status" aria-atomic="true" className="notice" key={notice === "admin:saved" ? entries.length : "notice"}>{notice && t(notice)}</div>
+        <Platform.Provider value={settings}>
+        <Catalog.Provider value={catalog.filter(item => item.active).map(item => item.key)}>
         <Routes>
           <Route
             path="/"
@@ -667,7 +804,8 @@ function App() {
                 <Navigate to="/confirm" replace />
               ) : (
                 <Register
-                  accounts={accounts.map(([, item]) => item.account)}
+                  accounts={[...accounts.map(([, item]) => item.account),
+                    ...adminEntries.filter(([,item]) => item.email).map(([,item]) => ({email:item.email, username:""}))]}
                   onRegister={(identity) => {
                     setRegistration({ ...identity, token: previewToken() });
                     go("/confirm");
@@ -720,7 +858,7 @@ function App() {
                 saveAlerts={(alerts) => updateWorkspace(actor, { alerts })}
                 logout={logout}
               />
-            ) : actor === "admin" ? <SystemState title="forbidden" /> : gated}
+            ) : staff ? <SystemState title="forbidden" /> : gated}
           />
           <Route
             path="/app/profile"
@@ -747,14 +885,16 @@ function App() {
                 <Proposal
                   key={actor + ":" + selectedId}
                   distance={proposalDistance}
+                  estimate={estimate}
                   onCancel={() => go("/app/offers/" + selectedId)}
                   offer={selected}
                   online={online}
                   setDeal={(proposal) => {
                     updateThread({ type: "share" });
                     setDeals((all) => [
-                      {
+                      startStage({
                         ...proposal,
+                        estimate,
                         originalTerms: proposal,
                         distanceKm: proposalDistance,
                         id: "BDL-" + Date.now().toString(36).toUpperCase(),
@@ -762,7 +902,7 @@ function App() {
                         state: "Proposed",
                         offerId: selectedId,
                         buyer: actor,
-                      },
+                      }, settings),
                       ...all,
                     ]);
                     go("/app/deals");
@@ -793,6 +933,8 @@ function App() {
             path="/app/deals/:id/:section?"
             element={approved && selectedDeal &&
               (section === "details" || section === "escrow" ||
+                (section === "dispute" && (selectedDeal.deal.disputeReason ||
+                  (selectedDeal.party === "buyer" && selectedDeal.deal.state === "InInspection"))) ||
                 (section === "settlement" && !hasOpenDeal(selectedDeal.deal))) ? (
               <>
                 <Link className="factory-link" to="/app/deals">{t("deals:myDeals")}</Link>
@@ -822,64 +964,45 @@ function App() {
               )
             }
           />
+          <Route path="/admin-invitation" element={<Invitation key={location.search}
+            ticket={ticket?.[1]} accept={acceptInvitation} online={online} />} />
+          <Route path="/admin/change-password" element={!staff ? restricted : !staff.force ?
+            <Navigate to="/admin" replace /> :
+            <AdminPassword online={online} save={(password) => {
+              setAdmins(all => ({ ...all, [actor]: { ...staff, force: false, matchesPassword: mockCredential(password) } }));
+              nav("/admin", { replace: true });
+            }} />} />
+          <Route element={admin ? <Outlet /> : staff ? <Navigate replace to="/admin/change-password" /> : restricted}>
+          <Route path="/admin/accounts" element={ownerAccess ?
+            <AdminAccounts admins={admins} invite={invite} change={changeAdmin} online={online} /> : restricted} />
+          <Route path="/admin" element={<AdminDashboard {...{workspaces, offers, demand, deals, fmt}} />} />
+          <Route path="/admin/categories" element={<Categories {...{catalog, used, online}} save={saveCategory} />} />
+          <Route path="/admin/settings" element={<PlatformSettings settings={settings} online={online} save={values => {
+            if (!admin || !online) return;
+            const fields = Object.keys({...settings, ...values}).filter(key => values[key] !== settings[key]);
+            if (fields.length) audit("settings", "platform", "configChange", fields);
+            setSettings(values);
+          }} />} />
+          <Route path="/admin/audit" element={<Audit entries={entries} />} />
+          <Route path="/admin/users/:id?" element={<AdminUsers key={adminPage} {...userProps} />} />
+          <Route path="/admin/verifications/:id?" element={<AdminUsers key={adminPage} {...userProps} queue />} />
           <Route
             path="/admin/moderation"
             element={
-              actor !== "admin" ? (
+              !admin ? (
                 restricted
               ) : (
                 <>
-                  <h1>{t("admin:moderation")}</h1>
-                  <article>
-                    <h2>{offers.find((row) => row.id === sample.id).title}</h2>
-                    <div className="buttons">
-                      <button onClick={() => setModerated((v) => !v)}>
-                        {t(moderated ? "admin:unlock" : "admin:lock")}
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (!suspended)
-                            setDeals((all) =>
-                              all.map((d) =>
-                                hasOpenDeal(d) &&
-                                (d.buyer === "seller" ||
-                                  offers.find((o) => o.id === d.offerId)
-                                    .owner === "seller")
-                                  ? { ...d, review: true }
-                                  : d,
-                              ),
-                            );
-
-                          setSuspended((v) => !v);
-                        }}
-                      >
-                        {t(suspended ? "admin:reactivate" : "admin:suspend")}
-                      </button>
-                    </div>
-                  </article>
-                  {requests.map((r, i) => (
-                    <article key={i}>
-                      <h2>{r.title}</h2>
-                      <button
-                        onClick={() =>
-                          setRequests((rows) =>
-                            rows.map((x, j) =>
-                              i === j ? { ...x, locked: !x.locked } : x,
-                            ),
-                          )
-                        }
-                      >
-                        {t(r.locked ? "admin:unlock" : "admin:lock")}
-                      </button>
-                    </article>
-                  ))}
+                  <Moderation key={adminPage} view={view} offers={offers} requests={requestRows}
+                    online={online} change={moderate} />
                   {Object.entries(workspaces)
                     .filter(([, item]) => item.verification === "pending")
                     .map(([owner, item]) => (
                       <VerificationReview
                         key={owner}
                         workspace={item}
-                        decide={(changes) => updateWorkspace(owner, changes)}
+                        online={online}
+                        decide={(changes) => decide(owner, changes)}
                       />
                     ))}
                 </>
@@ -889,10 +1012,11 @@ function App() {
           <Route
             path="/admin/inbox"
             element={
-              actor !== "admin" ? (
+              !admin ? (
                 restricted
               ) : (
                 <AdminInbox
+                  key={actor}
                   inbox={inbox}
                   read={read}
                   setRead={setRead}
@@ -903,19 +1027,10 @@ function App() {
               )
             }
           />
-          <Route
-            path="/admin/review"
-            element={
-              actor === "admin" ? (
-                <>
-                  <h1>{t("admin:dealReview")}</h1>
-                  <Deals rows={rows} {...tradeProps} />
-                </>
-              ) : (
-                restricted
-              )
-            }
-          />
+          <Route path="/admin/review" element={<AdminDeals key={adminPage} mode="review" view={view} rows={rows} {...tradeProps} />} />
+          <Route path="/admin/deals/:id" element={<AdminDeals mode="ledger" rows={rows} {...tradeProps} />} />
+          <Route path="/admin/disputes/:id?" element={<AdminDeals key={adminPage} mode="disputes" rows={rows} {...tradeProps} />} />
+          </Route>
           <Route path="/terms" element={<Policy page="terms" />} />
           <Route path="/privacy" element={<Policy page="privacy" />} />
           <Route path="/contact" element={<Contact />} />
@@ -929,6 +1044,8 @@ function App() {
           ))}
           <Route path="*" element={<SystemState title="pageUnavailable" />} />
         </Routes>
+        </Catalog.Provider>
+        </Platform.Provider>
         {(actor === "guest" || ["/", "/terms", "/privacy", "/contact"].includes(location.pathname)) && (
           <PublicFooter />
         )}

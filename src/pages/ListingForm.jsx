@@ -1,14 +1,15 @@
-import { photoLimitMB } from "../lib/settings";
 import React, { useState } from "react";
 import { photoTypes, usePhoto } from "../lib/usePhoto";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { categories, units } from "../lib/market";
+import { useCategories } from "../lib/catalog";
+import { units } from "../lib/market";
 
 export default function ListingForm({ offer, city, fmt, save }) {
+  const categories = useCategories();
   const { t } = useTranslation("marketplace");
   const [total, setTotal] = useState(offer?.total ?? "");
-  const { photos, photo, reading, invalid, choosePhoto, removePhoto, clearError } =
+  const { photos, photo, reading, invalid, choosePhoto, removePhoto, clearError, photoLimitMB } =
     usePhoto(offer?.photos ?? offer?.photoUrl);
   const used = offer
     ? Math.round((offer.total - offer.remaining) * 100) / 100

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { categories } from "../lib/market";
+import { useCategories } from "../lib/catalog";
 
 function FactoryArt() {
   return (
@@ -54,6 +54,7 @@ export default function Landing({
   resetFilters,
 }) {
   const { t } = useTranslation("landing");
+  const categories = useCategories();
   const stats = { active: offers.length, factories, completed };
   return (
     <div className="landing">

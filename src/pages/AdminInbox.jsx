@@ -1,24 +1,23 @@
-import React from "react";
 import { useTranslation } from "react-i18next";
 import { internalRoute } from "../lib/platform";
+import { AdminList } from "./Admin";
 export default function AdminInbox({ inbox, read, setRead, go, info, fmt }) {
   const { t } = useTranslation();
-  const [page, setPage] = React.useState(0);
-  const size = 10;
+  const items = inbox.map((item, i) => ({ ...item, i })).reverse();
   return (
     <>
-      <h1>
+      <h1 aria-live="polite">
         {t("admin:adminInbox")} ({fmt(inbox.length - read.length)})
       </h1>
       {inbox.length === 0 ? (
         info(t("admin:noOperationalNotices"))
       ) : (
         <>
-          <button onClick={() => setRead(inbox.map((_, i) => i))}>
+          <button disabled={inbox.length === read.length} onClick={() => setRead(inbox.map((_, i) => i))}>
             {t("admin:markAllRead")}
           </button>
-          {inbox.slice(page * size, (page + 1) * size).map((v, index) => {
-            const i = page * size + index;
+          <AdminList rows={items}>{v => {
+            const i = v.i;
             return (
               <article key={i}>
                 <button
@@ -32,20 +31,7 @@ export default function AdminInbox({ inbox, read, setRead, go, info, fmt }) {
                 </button>
               </article>
             );
-          })}
-          {inbox.length > size && (
-            <nav>
-              <button disabled={!page} onClick={() => setPage((p) => p - 1)}>
-                {t("common:previous")}
-              </button>
-              <button
-                disabled={(page + 1) * size >= inbox.length}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                {t("common:next")}
-              </button>
-            </nav>
-          )}
+          }}</AdminList>
         </>
       )}
     </>

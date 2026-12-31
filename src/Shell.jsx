@@ -58,7 +58,7 @@ export function Modal({ id, title, close, children }) {
       }}
     >
       <div className="modal-heading">
-        <h2 id={id + "-title"}>{title}</h2>
+        <h2 id={id + "-title"}><bdi>{title}</bdi></h2>
         <button onClick={close}>{t("close")}</button>
       </div>
       <div className="modal-body">{children}</div>
@@ -66,7 +66,7 @@ export function Modal({ id, title, close, children }) {
   );
 }
 
-export function Navigation({ links, actor, identity, factory, logout, unread, fmt }) {
+export function Navigation({ links, actor, identity, factory, admin, logout, unread, fmt }) {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -96,7 +96,7 @@ export function Navigation({ links, actor, identity, factory, logout, unread, fm
         url === "/#how" ? (
           <Link key={url} to={url} replace={drawer}>{title}</Link>
         ) : (
-          <NavLink key={url} to={url} end={url === "/app"} replace={drawer}>{title}</NavLink>
+          <NavLink key={url} to={url} end={url === "/app" || url === "/admin"} replace={drawer}>{title}</NavLink>
         )
       )}
     </nav>
@@ -105,11 +105,11 @@ export function Navigation({ links, actor, identity, factory, logout, unread, fm
   return (
     <>
       <header>
-        <Link to="/" className="brand">{t("brand")}</Link>
+        <Link to={admin ? "/admin" : "/"} className="brand">{t("brand")}</Link>
         {guest && <div className="desktop">{navigation}</div>}
         <div className="tools">
-          {factory && (
-            <NavLink className="inbox-bell" to="/app/notifications"
+          {(factory || admin) && (
+            <NavLink className="inbox-bell" to={admin ? "/admin/inbox" : "/app/notifications"}
               aria-label={t("notificationCount", { total: fmt(unread) })}>
               <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"
                 fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next";
 import { notify } from "../lib/platform";
 import { dealTotal, proposalValid } from "../lib/market";
 
-export function Transport({ distance, fmt }) {
+export function Transport({ distance, fmt, estimate, money }) {
   const { t } = useTranslation();
   return (
     <div className="deal-transport">
       <span>{distance == null ? t("marketplace:unknownDistance")
         : t("marketplace:distance", { km: fmt(distance) })}</span>
-      <span>{t("deals:noTransportRate")}</span>
+      <span>{estimate == null ? t("deals:noTransportRate") : t("admin:estimate") + " · " + money(estimate)}</span>
     </div>
   );
 }
@@ -20,6 +20,7 @@ export default function Proposal({
   setDeal,
   onCancel,
   distance,
+  estimate,
   fmt,
   money,
 }) {
@@ -90,7 +91,7 @@ export default function Proposal({
           {t("deals:estimate")}:{" "}
           <strong>{money(total)}</strong>
         </output>
-        <Transport distance={distance} fmt={fmt} />
+        <Transport {...{distance, fmt, estimate, money}} />
         <p>
           {t("deals:aProposalReservesNoStockTransportIsExcludedFromEscrow")}
         </p>

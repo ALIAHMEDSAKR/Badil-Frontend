@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Modal } from "../Shell";
+import { AdminList } from "./Admin";
+import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { actions, dealTotal, hasOpenDeal, pastDeadline, proposalValid, transition } from "../lib/market";
 import { notify } from "../lib/platform";
@@ -67,6 +69,33 @@ export default function Deals({ rows, view, ...props }) {
     </>
   );
 }
+export function AdminDeals({ rows, view, mode, ...props }) {
+  const { t } = useTranslation();
+  const { id } = useParams();
+  const disputes = mode === "disputes";
+  const filters = disputes ? ["open", "resolved"] : ["all", "flagged", "open", "completed"];
+  const [filter, setFilter] = useState(filters.includes(view) ? view : filters[0]);
+  const shown = rows.filter(({ deal }) => {
+    if (disputes && !deal.disputeReason) return false;
+    if (id) return deal.id === id;
+    if (filter === "flagged") return deal.review;
+    if (filter === "completed") return deal.state === "Completed";
+    if (filter === "resolved") return !hasOpenDeal(deal);
+    return filter === "all" || hasOpenDeal(deal);
+  });
+  return <>
+    <h1>{t(disputes ? "admin:rulings" : id ? "deals:details" : "admin:dealReview")}</h1>
+    {id ? <Link className="factory-link" to={disputes ? "/admin/disputes" : "/admin/review"}>
+      {t(disputes ? "admin:rulings" : "admin:dealReview")}</Link> :
+      <div className="buttons">{filters.map(key =>
+        <button key={key} aria-pressed={filter === key} className={filter === key ? "" : "outline-action"}
+          onClick={() => setFilter(key)}>{t("admin:" + key)}</button>)}</div>}
+    {!shown.length && <p role="status">{t("admin:empty")}</p>}
+    <AdminList key={filter} rows={shown}>{row => <DealCard key={row.deal.id} {...props} {...row}
+      section={id ? mode : undefined} readOnly={mode === "ledger" || (!id && !!row.deal.disputeReason)} />}</AdminList>
+  </>;
+}
+
 function DealClock({ deal, date, fmt }) {
   const { t } = useTranslation("deals");
   const [now, setNow] = useState(Date.now);
@@ -111,6 +140,7 @@ function DealHistory({ deal, date, money, fmt, unit }) {
 }
 
 export function DealCard({
+  readOnly,
   section,
   showDetailLink,
   deal,
@@ -133,7 +163,6 @@ export function DealCard({
   }).format;
   const cairo = (at) => date(new Date(at));
   const [pending, setPending] = useState(null);
-  const dialog = useRef(null);
   const base = "/app/deals/" + deal.id;
   const closed = !hasOpenDeal(deal);
   const deposit = deal.history?.find((event) => event.action === "deposit");
@@ -142,7 +171,7 @@ export function DealCard({
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState(false);
   function trade(action, terms) {
-    if (!online) return;
+    if (!online || readOnly || ((needsNotes || action === "dispute") && !reason.trim())) return;
     try {
       const next = transition(offer, deal, party, action, terms, deals);
       updateListing(offer.id, {
@@ -159,20 +188,24 @@ export function DealCard({
       });
       setReason("");
       if (action === "dispute")
-        addNotice("common:disputeAwaitingARuling", "/admin/review");
+        addNotice("common:disputeAwaitingARuling", "/admin/disputes/" + deal.id);
     } catch (error) {
       notify(error.message === "deadline" ? "deals:expired" : "errors:availabilityChangedReviewRemainingStock");
     }
   }
-  const choices = actions(deal, party),
+  const choices = readOnly ? {} : actions(deal, party),
     needsNotes =
-      party === "admin" && (deal.state === "Disputed" || deal.review);
+      !readOnly && party === "admin" && (deal.state === "Disputed" || deal.review);
+  const canFlag = !readOnly && party === "admin" && !deal.review && !closed && deal.state !== "Disputed";
   const stale = deal.state === "Proposed" && !proposalValid(offer, deal.qty, deal.price);
   const unit = t("marketplace:" + offer.unit);
   return (
     <article className="trade">
       <div className="buttons">
-        {party !== "admin" && <span className="chip">{t("deals:" + party)}</span>}
+        {party !== "admin" ? <span className="chip">{t("deals:" + party)}</span> : <>
+          <span>{t("deals:by_seller")} · <bdi>{offer.seller}</bdi></span>
+          <span>{t("deals:by_buyer")}</span>
+        </>}
         <strong>
           <bdi>{name}</bdi>
         </strong>
@@ -196,7 +229,7 @@ export function DealCard({
         <div>{t("deals:unitPriceInEgp")}<strong>{money(deal.price)} / {unit}</strong></div>
         <div>{t("deals:total")}<strong>{amount}</strong></div>
       </div>
-      <Transport distance={deal.distanceKm} fmt={fmt} />
+      <Transport distance={deal.distanceKm} fmt={fmt} estimate={deal.estimate} money={money} />
       <section className="deal-escrow">
       <p>
         {t("deals:escrow")}:{" "}
@@ -235,7 +268,7 @@ export function DealCard({
           {t(deal.countered ? "deals:pendingBuyer" : "deals:pendingSeller")}
         </p>
       )}
-      {hasOpenDeal(deal) && (
+      {(hasOpenDeal(deal) || party === "admin") && (
         <p>{t("marketplace:remaining")}: {fmt(offer.remaining)} {unit}</p>
       )}
       {stale && <p role="alert">{t("errors:availabilityChangedReviewRemainingStock")}</p>}
@@ -243,17 +276,30 @@ export function DealCard({
       {deal.decisionNote && deal.state !== "Disputed" &&
         <p>{t("deals:decision")} · <bdi>{deal.decisionNote}</bdi></p>}
       {deal.review && info(t("common:underAdminReview"))}
-      {(needsNotes || choices.dispute) && (
+      {party === "admin" && <>
+        {deal.reviewReason && <p>{t("admin:reason")} · <bdi>{deal.reviewReason}</bdi></p>}
+        <div className="buttons">
+          {section !== "ledger" && <Link to={"/admin/deals/" + deal.id}>{t("admin:ledger")}</Link>}
+          {deal.disputeReason && section !== "disputes" &&
+            <Link to={"/admin/disputes/" + deal.id}>{t("admin:rulings")}</Link>}
+        </div>
+      </>}
+      {section !== "dispute" && party !== "admin" && (choices.dispute || deal.disputeReason) && (
+        <Link className="factory-link" to={base + "/dispute"}>{t("deals:dispute")}</Link>
+      )}
+      {(canFlag || needsNotes || (choices.dispute && (!section || section === "dispute"))) && (
         <label>
           {t("common:decisionOrDisputeReason")}
           <textarea
+            required dir="auto"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
         </label>
       )}
       <div className="buttons">
-        {Object.keys(choices).map((k) => (
+        {Object.keys(choices).filter((key) => !section ||
+          (section === "dispute") === (key === "dispute")).map((k) => (
           <button
             key={k}
             disabled={
@@ -263,9 +309,8 @@ export function DealCard({
             className={k === "cancel" || k === "refund" ? "outline-action" : ""}
             onClick={() => {
               if (k === "counter") setEditing(!editing);
-              else if (section && deal.state !== "Proposed") {
+              else if ((section && deal.state !== "Proposed") || needsNotes) {
                 setPending(k);
-                dialog.current.showModal();
               } else trade(k);
             }}
           >
@@ -279,37 +324,25 @@ export function DealCard({
           </button>
         ))}
       </div>
-      {section && (
-        <>
-          <dialog ref={dialog} aria-labelledby="deal-confirm" onClose={() => setPending(null)}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) dialog.current.close();
-            }}>
-            {pending && <div className="deal-confirm">
-              <h2 id="deal-confirm">{t(labels[pending])}</h2>
-              <p><bdi>{offer.title}</bdi> · {amount}</p>
-              <p>{t("deals:confirm_" + pending)}</p>
-              <p>{t("landing:paymentBody")}</p>
-              <div className="buttons">
-                <button className="outline-action" onClick={() => dialog.current.close()}>
-                  {t("auth:cancel")}
-                </button>
-                <button disabled={!online || !choices[pending]}
-                  className={["cancel", "refund"].includes(pending) ? "deal-danger" : ""}
-                  onClick={() => {
-                    dialog.current.close();
-                    trade(pending);
-                  }}>{t(labels[pending])}</button>
-              </div>
-            </div>}
-          </dialog>
-          <DealHistory {...{ deal, money, fmt, unit }} date={cairo} />
-        </>
-      )}
+      {pending && <Modal id={"confirm-" + deal.id} title={t(labels[pending])} close={() => setPending(null)}>
+        <p><bdi>{offer.title}</bdi> · {amount}</p>
+        <p>{t(pending === "cancel" && deal.state === "Proposed"
+          ? "deals:confirm_unreserved" : "deals:confirm_" + pending)}</p>
+        {(needsNotes || pending === "dispute") && <p dir="auto">{reason.trim()}</p>}
+        <p>{t("landing:paymentBody")}</p>
+        <button disabled={!online || !choices[pending]}
+          className={["cancel", "refund"].includes(pending) ? "deal-danger" : ""}
+          onClick={() => {
+            setPending(null);
+            trade(pending);
+          }}>{t(labels[pending])}</button>
+      </Modal>}
+      {section && <DealHistory {...{ deal, money, fmt, unit }} date={cairo} />}
       {editing && choices.counter && (
         <Proposal
           counter={deal}
           distance={deal.distanceKm}
+          estimate={deal.estimate}
           onCancel={() => setEditing(false)}
           offer={offer}
           online={online}
@@ -318,15 +351,13 @@ export function DealCard({
           setDeal={(terms) => trade("counter", terms)}
         />
       )}
-      {party === "admin" &&
-        !deal.review &&
-        hasOpenDeal(deal) &&
-        deal.state !== "Disputed" && (
+      {canFlag && (
           <button
-            disabled={!online}
+            disabled={!online || !reason.trim()}
             onClick={() => {
-              save({ ...deal, review: true });
-              addNotice("admin:flaggedDeal", "/admin/review");
+              save({ ...deal, review: true, reviewReason: reason.trim() });
+              setReason("");
+              addNotice("admin:flaggedDeal", "/admin/deals/" + deal.id);
             }}
           >
             {t("admin:flagForReview")}

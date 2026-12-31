@@ -1,4 +1,4 @@
-import { photoLimitMB } from "../lib/settings";
+import { usePlatform } from "../lib/settings";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -27,7 +27,9 @@ export function VerificationStatus({ workspace }) {
 export function Verification({ workspace, update, addNotice, standalone = false }) {
   const { t } = useTranslation("factory");
   const { profile, verification, submission } = workspace;
-  const [documentName, setDocumentName] = useState("");
+  const [documentFile, setDocumentFile] = useState(null);
+  const { documentLimitMB } = usePlatform();
+  const documentName = documentFile?.name;
   const [invalid, setInvalid] = useState(false);
   const editable = verification === "new" || verification === "rejected";
   const Heading = standalone ? "h1" : "h2";
@@ -35,9 +37,10 @@ export function Verification({ workspace, update, addNotice, standalone = false 
   async function chooseDocument() {
     const file = await pickFile({ accept: "application/pdf,image/*" });
     if (!file) return;
-    const valid = file.type === "application/pdf" || file.type.startsWith("image/");
+    const valid = (file.type === "application/pdf" || file.type.startsWith("image/")) &&
+      (documentLimitMB == null || file.size <= documentLimitMB * 1024 * 1024);
     setInvalid(!valid);
-    setDocumentName(valid ? file.name : "");
+    setDocumentFile(valid ? file : null);
   }
 
   function submit(event) {
@@ -51,10 +54,11 @@ export function Verification({ workspace, update, addNotice, standalone = false 
         register: fields.get("register").trim(),
         tax: fields.get("tax").trim(),
         documentName,
+        documentFile,
       },
     });
-    setDocumentName("");
-    addNotice("auth:verificationSubmitted", "/admin/moderation");
+    setDocumentFile(null);
+    addNotice("auth:verificationSubmitted");
   }
 
   return (
@@ -80,6 +84,7 @@ export function Verification({ workspace, update, addNotice, standalone = false 
             {t(documentName ? "replace" : "auth:chooseDocument")}
           </button>
           {documentName && <p role="status"><bdi>{documentName}</bdi></p>}
+          {documentLimitMB != null && <small>{t("admin:documentLimitMB")} · {documentLimitMB}</small>}
           {invalid && <p role="alert">{t("invalidFile")}</p>}
           <button disabled={!documentName}>{t("auth:submitForReview")}</button>
         </form>
@@ -157,7 +162,7 @@ export default function Profile(props) {
   const { workspace, update } = props;
   const { t } = useTranslation("factory");
   const { profile, account } = workspace;
-  const { photo, reading, invalid, choosePhoto, removePhoto } = usePhoto(profile?.logo);
+  const { photo, reading, invalid, choosePhoto, removePhoto, photoLimitMB } = usePhoto(profile?.logo);
 
   function save(event) {
     event.preventDefault();
