@@ -331,7 +331,9 @@ function App() {
         ]
       : [];
   });
-  const selectedDeal = rows.find(({ deal }) => deal.id === actionRoute?.params.id);
+  const dealRoute = useMatch("/app/deals/:id/:section?");
+  const section = dealRoute?.params.section ?? "details";
+  const selectedDeal = rows.find(({ deal }) => deal.id === dealRoute?.params.id);
   const current = !requestChat && rows.find(
     ({ deal }) =>
       deal.offerId === selectedId && deal.buyer === buyer && hasOpenDeal(deal),
@@ -753,6 +755,7 @@ function App() {
                     setDeals((all) => [
                       {
                         ...proposal,
+                        originalTerms: proposal,
                         distanceKm: proposalDistance,
                         id: "BDL-" + Date.now().toString(36).toUpperCase(),
                         created: new Date().toISOString(),
@@ -787,12 +790,15 @@ function App() {
             }
           />
           <Route
-            path="/app/deals/:id"
-            element={approved && selectedDeal ? (
+            path="/app/deals/:id/:section?"
+            element={approved && selectedDeal &&
+              (section === "details" || section === "escrow" ||
+                (section === "settlement" && !hasOpenDeal(selectedDeal.deal))) ? (
               <>
                 <Link className="factory-link" to="/app/deals">{t("deals:myDeals")}</Link>
-                <h1>{t("deals:details")}</h1>
-                <DealCard key={selectedId} {...tradeProps} {...selectedDeal} />
+                <h1>{t("deals:" + section)}</h1>
+                <DealCard key={actor + selectedDeal.deal.id + section}
+                  section={section} {...tradeProps} {...selectedDeal} />
               </>
             ) : gated}
           />

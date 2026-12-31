@@ -1357,6 +1357,56 @@ button.outline-action {
 .trade [role="alert"] {
   color: var(--error);
 }
+.deal-escrow, .deal-confirm, .deal-history {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  border-radius: var(--rounded);
+  overflow-wrap: anywhere;
+}
+.deal-escrow {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.deal-escrow a {
+  color: inherit;
+  text-decoration: underline;
+  padding-block: 0.75rem;
+}
+.deal-confirm {
+  margin: 0;
+  overflow-y: auto;
+}
+button.deal-danger {
+  background: var(--error);
+  color: var(--on-error);
+}
+.deal-history {
+  background: var(--surface-container-low);
+}
+.deal-history h3 {
+  font: var(--headline-sm);
+}
+.deal-history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem;
+  border-inline-start: 3px solid var(--outline-variant);
+}
+.deal-history time {
+  margin-inline-start: auto;
+}
+.deal-history [aria-current] {
+  border-color: var(--secondary);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+@media (max-width: 639px) {
+  .deal-history li { display: grid; }
+  .deal-history time { margin-inline-start: 0; }
+}
 @media (max-width: 639px) {
   .deal-filters button {
     flex: 1 1 8rem;

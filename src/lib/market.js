@@ -240,15 +240,30 @@ export function actions(deal, actor) {
   }
   return moves[deal.state]?.[actor] ?? {};
 }
-export function transition(offer, deal, actor, action, terms, deals = []) {
+export function pastDeadline(deal, now = Date.now()) {
+  const cutoff = deal.deadlines?.[deal.state];
+  return cutoff != null && now > Date.parse(cutoff);
+}
+
+export function transition(offer, deal, actor, action, terms, deals = [], now = Date.now()) {
   const state = actions(deal, actor)[action];
   if (typeof state !== "string") throw Error("unavailable");
+  if ((action === "accept" || action === "deposit") && pastDeadline(deal, now))
+    throw Error("deadline");
+  function record(next, remaining) {
+    const event = {
+      action, actor, state, at: new Date(now).toISOString(),
+      qty: next.qty, price: next.price,
+      restored: remaining > offer.remaining,
+    };
+    return { ...next, history: [...(deal.history ?? []), event] };
+  }
   if (action === "counter" || action === "confirmTerms") {
     const { qty, price } = action === "counter" ? terms : deal;
     if (!proposalValid(offer, qty, price)) throw Error("stock");
     return {
       offer,
-      deal: { ...deal, qty, price, countered: actor === "seller" },
+      deal: record({ ...deal, qty, price, countered: actor === "seller" }, offer.remaining),
     };
   }
   let remaining = offer.remaining;
@@ -280,7 +295,7 @@ export function transition(offer, deal, actor, action, terms, deals = []) {
             : "Reserved";
   return {
     offer: { ...offer, remaining, status },
-    deal: { ...deal, state, review: false },
+    deal: record({ ...deal, state, review: false }, remaining),
   };
 }
 

@@ -28,6 +28,36 @@ test("competing buyer can revise stale terms without losing other reservations",
   assert.equal(transition(released.offer, last.deal, "seller", "cancel").offer.remaining, 1000);
 });
 
+test("exact cutoffs allow acceptance and funding once, late attempts fail", () => {
+  const cutoff = "2026-12-31T12:00:00Z";
+  const now = Date.parse(cutoff);
+  const timed = { ...proposal, deadlines: { Proposed: cutoff, Accepted: cutoff } };
+  const act = (offer, deal, party, action, at) =>
+    transition(offer, deal, party, action, undefined, [], at);
+  assert.throws(() => act(sample, timed, "seller", "accept", now + 1), /deadline/);
+  const a = act(sample, timed, "seller", "accept", now);
+  assert.throws(() => act(a.offer, a.deal, "buyer", "deposit", now + 1), /deadline/);
+  const paid = act(a.offer, a.deal, "buyer", "deposit", now);
+  assert.throws(() => act(paid.offer, paid.deal, "buyer", "deposit", now));
+  const refund = transition(paid.offer, paid.deal, "seller", "refund");
+  assert.equal(refund.offer.remaining, sample.remaining);
+  assert.equal(refund.deal.history.at(-1).restored, true);
+  assert.throws(() => transition(refund.offer, refund.deal, "seller", "refund"));
+});
+
+test("buyer delivery starts inspection and completion consumes stock once", () => {
+  const a = transition(sample, { ...proposal, qty: sample.remaining }, "seller", "accept");
+  const paid = transition(a.offer, a.deal, "buyer", "deposit");
+  const shipped = transition(paid.offer, paid.deal, "seller", "ship");
+  assert.throws(() => transition(shipped.offer, shipped.deal, "seller", "deliver"));
+  const inspection = transition(shipped.offer, shipped.deal, "buyer", "deliver");
+  const done = transition(inspection.offer, inspection.deal, "buyer", "complete");
+  assert.equal(done.offer.status, "Sold");
+  assert.equal(done.offer.remaining, 0);
+  assert.deepEqual(done.deal.history.map((event) => event.state),
+    ["Accepted", "EscrowFunded", "Shipped", "InInspection", "Completed"]);
+});
+
 test("counter requires buyer response before seller reservation", () => {
   const terms = { qty: 300, price: 11 };
   const { deal, offer } = transition(

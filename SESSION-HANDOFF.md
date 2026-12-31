@@ -2,6 +2,12 @@
 
 ## UI planning checkpoint
 
+**Slice 14 implemented · 31 December 2026.** English and Arabic RTL. Participant deal details and `/app/deals/:id/escrow` share a Cairo timeline, simulated payment disclosure, held amount, shipping, delivery and inspection. Detail and escrow pages confirm post-proposal actions. My Deals and chat retain inline actions. Closed deals link to read-only `/app/deals/:id/settlement` receipts with payment outcome, timestamps, stock effect and applicable notes. Unfunded cancellations show no payment.
+
+Preview history lasts until reload. Optional UTC cutoffs in `deal.deadlines` use state names. Acceptance and deposit allow the exact cutoff. No deadline settings or transport rate are supplied. Inspection shows elapsed time from delivery. No automatic transitions, real payments or remote reconciliation. Local transitions reject repeat deposits on funded deals.
+
+One production build passed. Added tests for cutoff edges, repeat deposits, seller refunds, buyer delivery and Sold. No unit or browser tests ran. Next browser pass should cover both languages, modal focus, participant-only routes and receipt history. Slice 15 should finish dedicated dispute flow and verify settlement receipts already introduced here.
+
 **Slice 13 implemented · 31 December 2026.** English and Arabic RTL. Proposal and counter forms show stock, minimum, editable terms, rounded EGP total and cancel. Deal creation records straight-line distance when both profiles have pins. Transport stays outside escrow. No configured EGP/km rate exists yet, so the estimate shows as unavailable.
 
 My Deals retains filters, chat and inline actions. Cards show buying or selling role, counterpart and remaining inventory for open deals. Stale terms block acceptance and confirmation while allowing revision by counter. Only seller acceptance reserves stock. Existing cancellation, refund and completion transitions remain in place. Approved participants can open the shared card at `/app/deals/:id`. Preview history lasts until reload.
