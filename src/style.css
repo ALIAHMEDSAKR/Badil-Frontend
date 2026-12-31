@@ -1304,6 +1304,67 @@ button.outline-action {
 .trade .buttons {
   align-items: center;
 }
+.trade, .proposal {
+  min-inline-size: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+.trade > .buttons:first-child, .proposal .buttons {
+  margin-block-start: 0;
+}
+.trade .factory-link {
+  margin-inline-start: auto;
+}
+.trade h2, .proposal h2, .proposal output strong {
+  font: var(--headline-sm);
+  margin: 0;
+}
+.deal-grid, .proposal output {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--surface-container-low);
+  border-radius: var(--rounded);
+}
+.trade .deal-grid {
+  margin-block: 1rem;
+}
+.deal-grid strong {
+  display: block;
+  font-family: var(--font-data);
+  margin-block-start: 0.25rem;
+}
+.proposal output {
+  align-items: center;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.proposal :is(input, label) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.proposal input {
+  direction: ltr;
+  font-family: var(--font-data);
+}
+.deal-transport {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--on-surface-variant);
+}
+.trade [role="alert"] {
+  color: var(--error);
+}
+@media (max-width: 639px) {
+  .deal-filters button {
+    flex: 1 1 8rem;
+  }
+  .trade .buttons button, .proposal .buttons button {
+    inline-size: 100%;
+  }
+}
 
 :is(input, select, textarea):focus-visible {
   border-color: var(--primary);

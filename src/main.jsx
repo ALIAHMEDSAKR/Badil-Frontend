@@ -11,7 +11,7 @@ import VerificationReview from "./pages/VerificationReview";
 import AdminInbox from "./pages/AdminInbox";
 import Requests from "./pages/Requests";
 import { SavedSearches, Matches } from "./pages/Matching";
-import { matchPublication, markNotificationsRead } from "./lib/matching";
+import { distanceKm, matchPublication, markNotificationsRead } from "./lib/matching";
 import Notifications from "./pages/Notifications";
 import Dashboard from "./pages/Dashboard";
 import Profile, { Verification } from "./pages/Profile";
@@ -41,6 +41,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import {
   HashRouter,
+  Link,
   Navigate,
   Route,
   Routes,
@@ -284,6 +285,8 @@ function App() {
   const selected = offers.find((row) => row.id === selectedId);
   const canTrade =
     approved && isAvailable(selected) && selected.owner !== actor;
+  const proposalDistance = canTrade && actionRoute?.params.action === "propose"
+    ? distanceKm(workspace.profile, workspaces[selected.owner]?.profile) : null;
   const chatting = actionRoute?.params.action === "chat";
   const buyer = chatting ? params.get("buyer") ?? actor : actor;
   const kind = chatting ? params.get("type") ?? "offer" : "offer";
@@ -328,6 +331,7 @@ function App() {
         ]
       : [];
   });
+  const selectedDeal = rows.find(({ deal }) => deal.id === actionRoute?.params.id);
   const current = !requestChat && rows.find(
     ({ deal }) =>
       deal.offerId === selectedId && deal.buyer === buyer && hasOpenDeal(deal),
@@ -739,7 +743,9 @@ function App() {
             element={
               canTrade && !current ? (
                 <Proposal
-                  key={selectedId}
+                  key={actor + ":" + selectedId}
+                  distance={proposalDistance}
+                  onCancel={() => go("/app/offers/" + selectedId)}
                   offer={selected}
                   online={online}
                   setDeal={(proposal) => {
@@ -747,6 +753,7 @@ function App() {
                     setDeals((all) => [
                       {
                         ...proposal,
+                        distanceKm: proposalDistance,
                         id: "BDL-" + Date.now().toString(36).toUpperCase(),
                         created: new Date().toISOString(),
                         state: "Proposed",
@@ -778,6 +785,16 @@ function App() {
                 gated
               )
             }
+          />
+          <Route
+            path="/app/deals/:id"
+            element={approved && selectedDeal ? (
+              <>
+                <Link className="factory-link" to="/app/deals">{t("deals:myDeals")}</Link>
+                <h1>{t("deals:details")}</h1>
+                <DealCard key={selectedId} {...tradeProps} {...selectedDeal} />
+              </>
+            ) : gated}
           />
           <Route
             path="/app/chat/:id?"

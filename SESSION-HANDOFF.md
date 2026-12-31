@@ -1,6 +1,12 @@
-# Badil frontend checkpoint · 30 December 2026
+# Badil frontend checkpoint · 31 December 2026
 
 ## UI planning checkpoint
+
+**Slice 13 implemented · 31 December 2026.** English and Arabic RTL. Proposal and counter forms show stock, minimum, editable terms, rounded EGP total and cancel. Deal creation records straight-line distance when both profiles have pins. Transport stays outside escrow. No configured EGP/km rate exists yet, so the estimate shows as unavailable.
+
+My Deals retains filters, chat and inline actions. Cards show buying or selling role, counterpart and remaining inventory for open deals. Stale terms block acceptance and confirmation while allowing revision by counter. Only seller acceptance reserves stock. Existing cancellation, refund and completion transitions remain in place. Approved participants can open the shared card at `/app/deals/:id`. Preview history lasts until reload.
+
+One production build passed. Added rounding and competing reservation tests. No unit or browser tests ran. Check both languages, narrow screens, competing buyers, counter confirmation, withdrawal, rejection, exact restoration and filtered history next browser pass. Slice 14 extends detail with timeline, deadlines, simulated escrow, shipping and inspection.
 
 **Slice 12 implemented · 30 December 2026.** English and Arabic RTL. Chat splits at 1280px. Smaller screens use a single pane with Back and selection highlighting. Offer chat keeps buyer URLs, proposals and active deal controls. Request chat adds `type=request` and never creates proposals. Thread identity includes listing type, listing ID and initiating factory. Only participants see shared history. Drafts stay private across navigation and persona changes.
 

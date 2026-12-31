@@ -19,13 +19,14 @@ function pin(profile) {
     ? [lat * Math.PI / 180, lon * Math.PI / 180] : null;
 }
 
-function distanceKm(from, to) {
+export function distanceKm(origin, destination) {
+  const from = pin(origin), to = pin(destination);
   if (!from || !to) return null;
   const [a, b] = from;
   const [c, d] = to;
   const h = Math.sin((c - a) / 2) ** 2 +
     Math.cos(a) * Math.cos(c) * Math.sin((d - b) / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(Math.min(1, h)));
+  return 2 * 6371.0088 * Math.asin(Math.sqrt(Math.min(1, h)));
 }
 
 export function hasKeywords(offer, query) {
@@ -38,14 +39,14 @@ export function matchPublication(history, offer, requests, searches, workspaces,
   if (!isAvailable(offer)) return history;
   const matches = [...history.matches];
   const notices = [...history.notices];
-  const origin = pin(workspaces[offer.owner]?.profile);
+  const origin = workspaces[offer.owner]?.profile;
   function recipient(owner) {
     const account = workspaces[owner];
     if (owner === offer.owner || account?.verification !== "approved" ||
         account.suspended || (owner === "seller" && suspended)) return null;
     // Both collections are append-only for the preview session.
     return { owner, offerId: offer.id, notificationId: matches.length + notices.length + 1,
-      read: false, distanceKm: distanceKm(origin, pin(account.profile)) };
+      read: false, distanceKm: distanceKm(origin, account.profile) };
   }
   for (const request of requests) {
     if (!compatibleOffer(request, offer) || !hasKeywords(offer, request.title)) continue;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transition, sample, actions, canManage } from "../src/lib/market.js";
+import { transition, sample, actions, canManage, dealTotal } from "../src/lib/market.js";
 
 const proposal = {
   id: "A",
@@ -9,6 +9,25 @@ const proposal = {
   qty: 500,
   price: 10,
 };
+test("deal totals round half a piastre up", () => {
+  assert.equal(dealTotal(1.5, 1.01), 1.52);
+  assert.equal(dealTotal(1.5, 0.29), 0.44);
+  assert.equal(dealTotal(0.01, 0.49), 0);
+});
+
+test("competing buyer can revise stale terms without losing other reservations", () => {
+  const first = transition(sample, { ...proposal, qty: 600.01 }, "seller", "accept");
+  const second = { ...proposal, id: "B", buyer: "other" };
+  assert.throws(() => transition(first.offer, second, "seller", "accept"));
+  const revised = transition(first.offer, second, "seller", "counter", { qty: 399.99, price: 11 });
+  const confirmed = transition(revised.offer, revised.deal, "buyer", "confirmTerms");
+  const last = transition(confirmed.offer, confirmed.deal, "seller", "accept");
+  assert.equal(last.offer.status, "Reserved");
+  const released = transition(last.offer, first.deal, "buyer", "cancel");
+  assert.equal(released.offer.remaining, 600.01);
+  assert.equal(transition(released.offer, last.deal, "seller", "cancel").offer.remaining, 1000);
+});
+
 test("counter requires buyer response before seller reservation", () => {
   const terms = { qty: 300, price: 11 };
   const { deal, offer } = transition(

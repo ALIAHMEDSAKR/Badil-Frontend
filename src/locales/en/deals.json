@@ -1,4 +1,10 @@
 {
+  "buyer": "Buying",
+  "termsHint": "Both fields are required. The rounded total must be at least EGP 0.01.",
+  "seller": "Selling",
+  "total": "Deal total",
+  "details": "Deal details",
+  "noTransportRate": "Transport estimate unavailable",
   "proposed": "Proposed",
   "accepted": "Accepted",
   "escrowFunded": "Escrow funded",

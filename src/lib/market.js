@@ -186,6 +186,12 @@ export function guestOffers(offers) {
     }));
 }
 
+// Both inputs have two decimal places. Round the product once to piastres.
+export function dealTotal(qty, price) {
+  const product = Math.round(qty * 100) * Math.round(price * 100);
+  return Math.round(product / 100) / 100;
+}
+
 export function proposalValid(offer, qty, price) {
   return (
     isAvailable(offer) &&
@@ -195,7 +201,7 @@ export function proposalValid(offer, qty, price) {
     qty <= offer.remaining &&
     Number.isFinite(price) &&
     price >= 0 &&
-    Math.round(qty * price * 100) > 0
+    dealTotal(qty, price) > 0
   );
 }
 

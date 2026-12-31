@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { actions, hasOpenDeal, transition } from "../lib/market";
+import { actions, dealTotal, hasOpenDeal, proposalValid, transition } from "../lib/market";
 import { notify } from "../lib/platform";
-import Proposal from "./Proposal";
+import Proposal, { Transport } from "./Proposal";
 
 const labels = {
   Proposed: "deals:proposed",
@@ -42,7 +42,7 @@ export default function Deals({ rows, view, ...props }) {
   return (
     <>
       {filter === "open" && <p className="chip">{t("factory:inProgress")}</p>}
-      <div className="buttons">
+      <div className="buttons deal-filters">
         {["all", "active", "reserved", "completed", "cancelled"].map((key) => (
           <button
             key={key}
@@ -60,7 +60,7 @@ export default function Deals({ rows, view, ...props }) {
         ))}
       </div>
       {shown.length ? (
-        shown.map((row) => <DealCard key={row.deal.id} {...props} {...row} />)
+        shown.map((row) => <DealCard key={row.deal.id} showDetailLink {...props} {...row} />)
       ) : (
         <p role="status">{t("common:noDealYet")}</p>
       )}
@@ -68,6 +68,7 @@ export default function Deals({ rows, view, ...props }) {
   );
 }
 export function DealCard({
+  showDetailLink,
   deal,
   offer,
   party,
@@ -111,9 +112,12 @@ export function DealCard({
   const choices = actions(deal, party),
     needsNotes =
       party === "admin" && (deal.state === "Disputed" || deal.review);
+  const stale = deal.state === "Proposed" && !proposalValid(offer, deal.qty, deal.price);
+  const unit = t("marketplace:" + offer.unit);
   return (
     <article className="trade">
       <div className="buttons">
+        {party !== "admin" && <span className="chip">{t("deals:" + party)}</span>}
         <strong>
           <bdi>{name}</bdi>
         </strong>
@@ -129,13 +133,19 @@ export function DealCard({
           timeZone: "Africa/Cairo",
         }).format(new Date(deal.created))}
       </p>
-      <span className="chip">{t(labels[deal.state])}</span>
-      <h2>{offer.title}</h2>
-      <p>
-        {fmt(deal.qty)} {t("marketplace:" + offer.unit)} · {money(deal.price)} /{" "}
-        {t("marketplace:" + offer.unit)} ·{" "}
-        <strong>{money(deal.qty * deal.price)}</strong>
-      </p>
+      <div className="buttons">
+        <h2><bdi>{offer.title}</bdi></h2>
+        <span className="chip" role="status">{t(labels[deal.state])}</span>
+        {showDetailLink && party !== "admin" && (
+          <Link className="factory-link" to={"/app/deals/" + deal.id}>{t("deals:details")}</Link>
+        )}
+      </div>
+      <div className="deal-grid">
+        <div>{t("deals:requestedQuantity")}<strong>{fmt(deal.qty)} {unit}</strong></div>
+        <div>{t("deals:unitPriceInEgp")}<strong>{money(deal.price)} / {unit}</strong></div>
+        <div>{t("deals:total")}<strong>{money(dealTotal(deal.qty, deal.price))}</strong></div>
+      </div>
+      <Transport distance={deal.distanceKm} fmt={fmt} />
       <p>
         {t("deals:escrow")}:{" "}
         {t(
@@ -155,6 +165,10 @@ export function DealCard({
           {t(deal.countered ? "deals:pendingBuyer" : "deals:pendingSeller")}
         </p>
       )}
+      {hasOpenDeal(deal) && (
+        <p>{t("marketplace:remaining")}: {fmt(offer.remaining)} {unit}</p>
+      )}
+      {stale && <p role="alert">{t("errors:availabilityChangedReviewRemainingStock")}</p>}
       {deal.decisionNote && <p dir="auto">{deal.decisionNote}</p>}
       {deal.review && info(t("common:underAdminReview"))}
       {(needsNotes || choices.dispute) && (
@@ -171,7 +185,8 @@ export function DealCard({
           <button
             key={k}
             disabled={
-              !online || ((needsNotes || k === "dispute") && !reason.trim())
+              !online || (stale && (k === "accept" || k === "confirmTerms")) ||
+              ((needsNotes || k === "dispute") && !reason.trim())
             }
             className={k === "cancel" || k === "refund" ? "outline-action" : ""}
             onClick={() => (k === "counter" ? setEditing(!editing) : trade(k))}
@@ -189,6 +204,8 @@ export function DealCard({
       {editing && choices.counter && (
         <Proposal
           counter={deal}
+          distance={deal.distanceKm}
+          onCancel={() => setEditing(false)}
           offer={offer}
           online={online}
           money={money}

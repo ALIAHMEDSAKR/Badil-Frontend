@@ -1,13 +1,25 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "../lib/platform";
-import { proposalValid } from "../lib/market";
+import { dealTotal, proposalValid } from "../lib/market";
+
+export function Transport({ distance, fmt }) {
+  const { t } = useTranslation();
+  return (
+    <div className="deal-transport">
+      <span>{distance == null ? t("marketplace:unknownDistance")
+        : t("marketplace:distance", { km: fmt(distance) })}</span>
+      <span>{t("deals:noTransportRate")}</span>
+    </div>
+  );
+}
 export default function Proposal({
   offer,
   counter,
   online,
   setDeal,
-
+  onCancel,
+  distance,
   fmt,
   money,
 }) {
@@ -18,13 +30,13 @@ export default function Proposal({
   const [proposedPrice, setProposedPrice] = React.useState(
     String(counter?.price ?? offer.price),
   );
+  const total = dealTotal(Number(proposedQty), Number(proposedPrice));
+  const hint = React.useId();
   return (
     <>
       {!counter && <h1>{t("deals:proposeDeal")}</h1>}
-      <p>
-        {offer.title} · {fmt(offer.remaining)} {t("marketplace:" + offer.unit)}
-      </p>
       <form
+        className="proposal"
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget),
@@ -37,6 +49,15 @@ export default function Proposal({
           setDeal({ qty, price });
         }}
       >
+        <h2>{counter ? t("deals:counter") : <bdi>{offer.title}</bdi>}</h2>
+        <div className="deal-grid">
+          <div>{t("marketplace:remaining")}
+            <strong>{fmt(offer.remaining)} {t("marketplace:" + offer.unit)}</strong>
+          </div>
+          <div>{t("marketplace:minimum")}
+            <strong>{fmt(offer.min)} {t("marketplace:" + offer.unit)}</strong>
+          </div>
+        </div>
         <label>
           {t("deals:requestedQuantity")}
           <input
@@ -44,7 +65,7 @@ export default function Proposal({
             required
             type="number"
             step=".01"
-            min={offer.min}
+            min={Math.max(0.01, offer.min)}
             max={offer.remaining}
             value={proposedQty}
             onChange={(e) => setProposedQty(e.target.value)}
@@ -54,6 +75,8 @@ export default function Proposal({
           {t("deals:unitPriceInEgp")}
           <input
             name="price"
+            aria-describedby={hint}
+            aria-invalid={proposedPrice !== "" && proposedQty !== "" && total <= 0}
             required
             type="number"
             min="0"
@@ -62,16 +85,21 @@ export default function Proposal({
             onChange={(e) => setProposedPrice(e.target.value)}
           />
         </label>
+        <small id={hint}>{t("deals:termsHint")}</small>
         <output>
           {t("deals:estimate")}:{" "}
-          {money(Number(proposedQty) * Number(proposedPrice))}
+          <strong>{money(total)}</strong>
         </output>
+        <Transport distance={distance} fmt={fmt} />
         <p>
           {t("deals:aProposalReservesNoStockTransportIsExcludedFromEscrow")}
         </p>
-        <div className={counter ? "buttons" : "bottom"}>
+        <div className="buttons">
           <button disabled={!online}>
             {t(counter ? "deals:sendCounter" : "deals:sendProposal")}
+          </button>
+          <button type="button" className="outline-action" onClick={onCancel}>
+            {t("auth:cancel")}
           </button>
         </div>
       </form>
