@@ -1,0 +1,18 @@
+{
+  "forbidden": "Access denied",
+  "suspended": "Factory suspended",
+  "expired": "Your session has expired",
+  "rateLimited": "Too many requests. Try again later.",
+  "conflict": "This information has changed. Review the latest version before trying again.",
+  "unexpected": "Something went wrong. Please try again.",
+  "thisActionRequiresAnActiveApprovedFactory": "This action requires an active Approved factory.",
+  "availabilityChangedReviewRemainingStock": "Availability changed. Review remaining stock.",
+  "youAreOffline": "You are offline",
+  "checkAvailableStockPriceAndExistingDeal": "Check available stock, price and existing deal.",
+  "sendFailedYourDraftIsPreserved": "Send failed. Your draft is preserved.",
+  "pageUnavailable": "Page unavailable",
+  "required": "This field is required.",
+  "invalid": "Check this value and try again.",
+  "restricted": "Access is restricted to authorized administrators.",
+  "chatUnavailable": "Could not load this conversation."
+}

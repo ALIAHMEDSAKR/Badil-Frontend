@@ -30,3 +30,9 @@ coverage/
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Browser test output
+test-results/
+playwright-report/
+# Added by code-review-graph
+.code-review-graph/
